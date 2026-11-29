@@ -79,6 +79,7 @@ def environment() -> dict:
         "packages": packages,
         "direct_urls": direct_urls,
         "python_hash_seed": os.environ.get("PYTHONHASHSEED"),
+        "import_bundle_sha256": os.environ.get("FACTCHECK_IMPORT_BUNDLE_SHA256"),
         "nondeterminism": [
             "Floating point kernels, accelerator type, threaded reductions and model/library versions can affect outputs.",
             "PYTHONHASHSEED must be set before Python starts; setting it at runtime has no effect.",

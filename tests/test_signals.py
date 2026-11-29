@@ -93,3 +93,25 @@ for line in sys.stdin:
     signal = features[example.id]["alignscore"]
     assert signal.score == 0.8 and len(signal.units) == 1
     assert identities["alignscore"]["worker"] == {"fixture": True}
+
+
+def test_staged_main_library_does_not_enter_legacy_worker(project, monkeypatch):
+    from factcheck.verifiers.external import Worker
+
+    path = project.path("isolated_worker_fixture.py")
+    path.write_text("""import json,os,sys
+for line in sys.stdin:
+    json.loads(line)
+    print(json.dumps({'result': {'pythonpath': os.environ.get('PYTHONPATH'),
+                                 'bundle': os.environ.get('FACTCHECK_IMPORT_BUNDLE_SHA256')}}), flush=True)
+""")
+    monkeypatch.setenv("FACTCHECK_IMPORT_DIR", "/fixture/staged")
+    monkeypatch.setenv("FACTCHECK_IMPORT_BUNDLE_SHA256", "a" * 64)
+    monkeypatch.setenv("FACTCHECK_ORIGINAL_PYTHONPATH", "/fixture/original")
+    monkeypatch.setenv("PYTHONPATH", "/fixture/staged:/fixture/original")
+    spec = VerifierSpec(backend="alignscore", options={"command": [sys.executable, str(path)]})
+    worker = Worker(spec, project)
+    try:
+        assert worker.identity == {"pythonpath": "/fixture/original", "bundle": None}
+    finally:
+        worker.close()

@@ -15,6 +15,7 @@ set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" ]] || { echo 'Use sbatch/srun, never the login node.' >&2; exit 2; }
 cd -- "${SLURM_SUBMIT_DIR:?Submit from the FactCheck checkout}"
 source scripts/cluster_env.sh
+source scripts/stage_imports.sh
 export HF_HUB_DISABLE_XET=1
 hostname
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv

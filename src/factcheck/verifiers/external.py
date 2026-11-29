@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 
 from ..schema import Signal
@@ -19,6 +20,15 @@ class Worker:
         log_path = config.path(config.artifacts_dir) / "worker_logs" / f"{spec.backend}.log"
         log_path.parent.mkdir(parents=True, exist_ok=True)
         self.log = log_path.open("a")
+        worker_env = os.environ.copy()
+        if worker_env.pop("FACTCHECK_IMPORT_DIR", None):
+            # Legacy workers must use their own Transformers version.
+            original_path = worker_env.pop("FACTCHECK_ORIGINAL_PYTHONPATH", "")
+            if original_path:
+                worker_env["PYTHONPATH"] = original_path
+            else:
+                worker_env.pop("PYTHONPATH", None)
+            worker_env.pop("FACTCHECK_IMPORT_BUNDLE_SHA256", None)
         self.process = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
@@ -27,6 +37,7 @@ class Worker:
             text=True,
             bufsize=1,
             cwd=config.project_root,
+            env=worker_env,
         )
         try:
             self.identity = self.request(

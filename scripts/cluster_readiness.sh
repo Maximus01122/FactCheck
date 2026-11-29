@@ -16,6 +16,7 @@ if [[ -z "${SLURM_JOB_ID:-}" ]]; then
 fi
 cd -- "${SLURM_SUBMIT_DIR:?Submit from the FactCheck checkout}"
 source scripts/cluster_env.sh
+source scripts/stage_imports.sh
 export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 case "${1:-}" in

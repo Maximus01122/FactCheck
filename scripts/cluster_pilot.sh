@@ -15,6 +15,7 @@ set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" ]] || { echo 'Use sbatch/srun, never the login node.' >&2; exit 2; }
 cd -- "${SLURM_SUBMIT_DIR:?Submit from the FactCheck checkout}"
 source scripts/cluster_env.sh
+source scripts/stage_imports.sh
 if [[ ! -f artifacts/readiness/report.json ]]; then
     echo 'Complete the real ten-example readiness checks before starting the pilot.' >&2
     exit 2
