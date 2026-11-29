@@ -91,18 +91,31 @@ def sample(config, root):
     return selected
 
 
-def main():
+def main(argv=None):
     p = argparse.ArgumentParser(__doc__)
     p.add_argument("--config", default="configs/pilot.yaml")
     p.add_argument("--verifier")
     p.add_argument("--judge", choices=["J0", "JE"])
     p.add_argument("--prepare", action="store_true")
     p.add_argument("--assemble", action="store_true")
-    args = p.parse_args()
+    p.add_argument(
+        "--all", action="store_true", help="Both judge conditions and all verifiers in one process"
+    )
+    args = p.parse_args(argv)
     config = load_config(args.config)
     root = config.path(config.artifacts_dir) / "readiness"
     root.mkdir(parents=True, exist_ok=True)
     examples = sample(config, root)
+    if args.all:
+        # Keep the imported Transformers registry warm on the shared filesystem,
+        # while model.close() still frees each model before the following stage.
+        stages = [["--judge", "J0"]]
+        stages += [["--verifier", name] for name in config.conditions[config.evaluation["pilot_ensemble"]]]
+        stages += [["--assemble"], ["--judge", "JE"]]
+        for stage in stages:
+            print(f"Readiness stage: {' '.join(stage)}", flush=True)
+            main(["--config", args.config, *stage])
+        return
     if args.prepare:
         print(f"Prepared {len(examples)} real validation examples outside pilot pages", flush=True)
         return

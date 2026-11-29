@@ -19,9 +19,4 @@ export HF_HUB_DISABLE_XET=1
 hostname
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 .venv/bin/python -c 'import torch; assert torch.cuda.is_available(); assert torch.cuda.get_device_properties(0).total_memory >= 22 * 1024**3; print(torch.__version__, torch.version.cuda)'
-.venv/bin/python scripts/check_readiness.py --config configs/cluster.yaml --judge J0
-for verifier in minicheck alignscore qafacteval refchecker entities similarity; do
-    .venv/bin/python scripts/check_readiness.py --config configs/cluster.yaml --verifier "$verifier"
-done
-.venv/bin/python scripts/check_readiness.py --config configs/cluster.yaml --assemble
-.venv/bin/python scripts/check_readiness.py --config configs/cluster.yaml --judge JE
+.venv/bin/python scripts/check_readiness.py --config configs/cluster.yaml --all
