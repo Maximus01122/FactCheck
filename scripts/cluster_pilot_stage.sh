@@ -25,10 +25,9 @@ if [[ "$stage" == qa ]]; then
     export CUDA_VISIBLE_DEVICES=""
 else
     .venv/bin/python - "$stage" <<'PY'
-import sys, torch
+import torch
 assert torch.cuda.is_available(), 'No allocated CUDA GPU'
-minimum = 7 if sys.argv[1] == 'small-signals' else 22
-assert torch.cuda.get_device_properties(0).total_memory >= minimum * 1024**3, 'Insufficient allocated VRAM'
+assert torch.cuda.get_device_properties(0).total_memory >= 22 * 1024**3, 'Use at least 24 GB VRAM'
 x = torch.ones((8, 8), device='cuda')
 assert torch.isfinite(x @ x).all(), 'CUDA operation failed'
 PY
@@ -45,10 +44,7 @@ fi
 run="$(.venv/bin/python -c 'import json,sys; print(json.load(open(sys.argv[1]))["pilot_run"])' "$receipt")"
 case "$stage" in
     gpu-signals)
-        .venv/bin/factcheck --config "$config" pilot-score --run "$run" --verifiers refchecker
-        ;;
-    small-signals)
-        .venv/bin/factcheck --config "$config" pilot-score --run "$run" --verifiers minicheck alignscore entities similarity
+        .venv/bin/factcheck --config "$config" pilot-score --run "$run" --verifiers minicheck alignscore refchecker entities similarity
         ;;
     qa)
         .venv/bin/factcheck --config "$config" pilot-score --run "$run" --verifiers qafacteval --shard-index "${SLURM_ARRAY_TASK_ID:?Array task required}" --num-shards 8

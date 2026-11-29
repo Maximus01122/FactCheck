@@ -2,17 +2,8 @@ extends: cluster.yaml
 name: vitaminc_1000_cluster_1024
 judge:
   max_new_tokens: 1024
-verifiers:
-  minicheck:
-    models:
-      model:
-        dtype: float32
-  similarity:
-    models:
-      model:
-        dtype: float32
 evaluation:
   # Frozen producer scores can move CPU -> GPU; full producer hardware stays recorded.
   # Models, options, source code, Python and library versions must still match.
   allow_feature_hardware_transfer: true
-  execution_plan: J0_then_parallel_major_RefChecker_minor_small_verifiers_8_QA_CPU_shards_then_JE
+  execution_plan: J0_then_parallel_GPU_verifiers_and_8_QA_CPU_shards_then_JE

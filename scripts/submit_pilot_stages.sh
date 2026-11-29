@@ -20,11 +20,9 @@ j0="$(sbatch --parsable --job-name=fc-pilot-J0 "${major[@]}" "${prerequisites[@]
 printf 'J0\t%s\n' "$j0" >> "$jobs"
 ref="$(sbatch --parsable --job-name=fc-pilot-ref "${major[@]}" --dependency="afterok:${j0}" --output="${folder}/ref-%j.log" "$stage" gpu-signals "$receipt")"
 printf 'refchecker\t%s\n' "$ref" >> "$jobs"
-small="$(sbatch --parsable --job-name=fc-pilot-small "${minor[@]}" --gres=gpu:nvidia_geforce_rtx_2080_ti:1 --mem=12G --time=04:00:00 --dependency="afterok:${j0}" --output="${folder}/small-%j.log" "$stage" small-signals "$receipt")"
-printf 'small_signals\t%s\n' "$small" >> "$jobs"
 qa="$(sbatch --parsable --job-name=fc-pilot-qa "${minor[@]}" --gres=none --mem=8G --time=12:00:00 --array=0-7%4 --dependency="afterok:${j0}" --output="${folder}/qa-%A_%a.log" "$stage" qa "$receipt")"
 printf 'qafacteval_array\t%s\n' "$qa" >> "$jobs"
-je="$(sbatch --parsable --job-name=fc-pilot-JE "${major[@]}" --dependency="afterok:${ref}:${small}:${qa}" --output="${folder}/JE-%j.log" "$stage" JE "$receipt")"
+je="$(sbatch --parsable --job-name=fc-pilot-JE "${major[@]}" --dependency="afterok:${ref}:${qa}" --output="${folder}/JE-%j.log" "$stage" JE "$receipt")"
 printf 'JE\t%s\n' "$je" >> "$jobs"
 python3 - "$folder" "${FACTCHECK_PILOT_DEPENDENCY:-}" <<'PY'
 import hashlib, json, sys

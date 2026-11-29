@@ -11,14 +11,13 @@ Die Slurm-Regel `major_student` erlaubt einen laufenden Job und eine GPU gleichz
 | Stufe | Ressourcen | Abhängigkeit |
 |---|---|---|
 | J0: alle 1.000 Fälle ohne Signale | Eine A6000-GPU, `major` | Vorprüfungen erfolgreich |
-| RefChecker: alle 1.000 Fälle | Eine A6000-GPU, `major` | J0 abgeschlossen |
-| MiniCheck, AlignScore, Entities und Similarity | Eine RTX-2080-Ti-GPU, `minor`; Modelle nacheinander | J0 abgeschlossen |
+| MiniCheck, AlignScore, RefChecker, Entities und Similarity: alle 1.000 Fälle | Eine A6000-GPU, `major`; Modelle nacheinander, Entities im CPU-Worker | J0 abgeschlossen |
 | QAFactEval | Acht CPU-Teile mit je 125 Fällen, `minor`, höchstens vier gleichzeitig | J0 abgeschlossen |
 | JE: alle 1.000 Fälle mit vollständigen Signalen; gepaarte Auswertung und Konfliktanalyse | Eine A6000-GPU, `major` | Alle Verifier-Teile erfolgreich abgeschlossen |
 
-Die drei Signalaufträge laufen parallel. JE beginnt erst nach der vollständigen, geprüften Zusammenführung. Eine separate gleichzeitige JE-GPU wäre vor diesem Zeitpunkt ohne vollständige Eingaben. Während der CPU-Berechnung wird keine große GPU reserviert. QAFactEval nutzt weiterhin seine eingerichtete Umgebung mit `torch==1.6.0+cpu`; zusätzliche GPUs beschleunigen diesen CPU-Worker nicht automatisch.
+GPU-Verifier und CPU-QAFactEval laufen parallel. JE beginnt erst nach der vollständigen, geprüften Zusammenführung. Eine separate gleichzeitige JE-GPU wäre vor diesem Zeitpunkt ohne vollständige Eingaben. Wenn die fünf GPU-Verifier fertig sind, wird die große GPU freigegeben und erst für JE neu angefordert. QAFactEval nutzt weiterhin seine eingerichtete Umgebung mit `torch==1.6.0+cpu`; zusätzliche GPUs beschleunigen diesen CPU-Worker nicht automatisch.
 
-MiniCheck und Similarity erhalten für diese Pilotkonfiguration explizit `float32`, um auf den kleineren GPUs keinen impliziten Wechsel zwischen BF16 und FP16 auszulösen. AlignScore arbeitet bereits in FP32. RefChecker und Judge verwenden die bisherigen A6000-Einstellungen. Diese technischen Präzisierungen sind im aufgelösten Laufmanifest dokumentiert.
+Bei der Ressourcenprüfung vor dem Start waren alle zwölf `minor`-GPUs (sechs RTX 2080 Ti, vier GTX 1080 Ti, zwei RTX 2080) bereits zugeteilt, während CPU-Kapazität frei war. Deshalb verwendet der erste Pilot die bereits geprüfte A6000-Umgebung für alle GPU-Komponenten und die freien `minor`-CPUs für die acht QA-Teile. Modell-Dtypes und Verifier-Einstellungen bleiben damit wie in der bisherigen Clusterkonfiguration. Die unbegrenzte Anzahl erlaubter `minor`-Aufträge bedeutet keine sofortige Verfügbarkeit beliebig vieler GPUs.
 
 Jeder Verifier-Teil besitzt eine eigene SQLite-Datei für Wiederaufnahme und einen Beleg mit Eingabe-IDs, Prüfsummen, Modell-/Code-/Softwareidentität sowie tatsächlicher Hardware. Fehlende oder doppelte Teile, andere Eingaben, Modellrevisionen, Methoden oder Bibliotheksversionen verhindern JE. Nur die ausdrücklich aktivierte Übertragung eingefrorener Scores zwischen CPU-/GPU-Hardware ist erlaubt: Hardwareinformationen bleiben erhalten, Cache-Schlüssel enthalten weiterhin die vollständige Produzentenidentität. Es findet keine Neuberechnung oder fingierte Gleichsetzung der Umgebungen statt. Gleiche IDs und Eingabeprüfsummen werden für beide Judge-Bedingungen geprüft.
 
