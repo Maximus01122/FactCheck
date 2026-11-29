@@ -16,12 +16,15 @@ Die Slurm-Regel `major_student` erlaubt einen laufenden Job und eine GPU gleichz
 
 | Stufe | Ressourcen | Abhängigkeit |
 |---|---|---|
-| J0: alle 1.000 Fälle ohne Signale | Eine A6000-GPU, `major` | Vorprüfungen erfolgreich |
-| MiniCheck, AlignScore, RefChecker, Entities und Similarity: alle 1.000 Fälle | Eine A6000-GPU, `major`; Modelle nacheinander, Entities im CPU-Worker | J0 abgeschlossen |
-| QAFactEval | Acht CPU-Teile mit je 125 Fällen, `minor`, höchstens vier gleichzeitig | J0 abgeschlossen |
-| JE: alle 1.000 Fälle mit vollständigen Signalen; gepaarte Auswertung und Konfliktanalyse | Eine A6000-GPU, `major` | Alle Verifier-Teile erfolgreich abgeschlossen |
+| J0: alle 1.000 Fälle ohne Signale | Eine A6000-GPU, `major` | Vorprüfungen erfolgreich; bereits laufend |
+| Entities | Eine CPU-Aufgabe für alle 1.000 Fälle, `minor` | Unveränderliche Pilotdaten vorhanden; parallel zu J0 |
+| QAFactEval | Acht CPU-Teile mit je 125 Fällen, `minor` | Unveränderliche Pilotdaten vorhanden; parallel zu J0 |
+| MiniCheck, AlignScore, RefChecker und Similarity | Eine A6000-GPU, `major`; Modelle nacheinander; vorhandene Entities-Datei wird wiederverwendet | J0 und Entity-Aufgabe abgeschlossen |
+| JE: alle 1.000 Fälle mit vollständigen Signalen; gepaarte Auswertung und Konfliktanalyse | Eine A6000-GPU, `major` | GPU-Stufe und gesamtes CPU-Array erfolgreich abgeschlossen |
 
-GPU-Verifier und CPU-QAFactEval laufen parallel. JE beginnt erst nach der vollständigen, geprüften Zusammenführung. Eine separate gleichzeitige JE-GPU wäre vor diesem Zeitpunkt ohne vollständige Eingaben. Wenn die fünf GPU-Verifier fertig sind, wird die große GPU freigegeben und erst für JE neu angefordert. QAFactEval nutzt weiterhin seine eingerichtete Umgebung mit `torch==1.6.0+cpu`; zusätzliche GPUs beschleunigen diesen CPU-Worker nicht automatisch.
+**Umstellung am 30.11.2026 um 00:23 Uhr (Europe/Berlin):** Das noch wartende QA-Array `1092026` wurde durch **CPU-Array `1092032`** ersetzt. Dessen Aufgabe 0 berechnet Entities, Aufgaben 1–8 die acht QA-Shards; insgesamt höchstens vier gleichzeitig. Allein die wartenden Folgestufen wurden angepasst. J0 bleibt unter derselben Job-ID `1092024` und im ursprünglichen Run erhalten. Vor der Umstellung wurden 581 gespeicherte J0-Ergebnisse per SQLite-Backup gesichert; nach der Umstellung waren diese 581 Zeilen unverändert vorhanden und eine weitere Vorhersage hinzugekommen. Der Originalcode und die Konfigurationen des laufenden Experiments bleiben bytegleich. Die unveränderte ursprüngliche Planbezeichnung im Laufmanifest ist historisch; die neue reine Ablaufsteuerung und ihre Dateihashes sind separat unter `operations/` sowie `parallel_cpu_activation_20261129T232307259517Z.json` im Einreichungsordner dokumentiert.
+
+Die neun CPU-Aufgaben teilen sich vier gleichzeitige Plätze; nach der kurzen Entity-Aufgabe können vier QA-Teile gleichzeitig laufen. CPU-Signale benötigen keine J0-Vorhersagen. Nach J0 läuft die GPU-Stufe parallel zu noch laufenden QA-Teilen. JE beginnt erst nach der vollständigen, geprüften Zusammenführung. Nach der GPU-Stufe wird die große GPU freigegeben und erst für JE neu angefordert. QAFactEval nutzt weiterhin seine eingerichtete Umgebung mit `torch==1.6.0+cpu`; zusätzliche GPUs beschleunigen diesen CPU-Worker nicht automatisch.
 
 Bei der Ressourcenprüfung vor dem Start waren alle zwölf `minor`-GPUs (sechs RTX 2080 Ti, vier GTX 1080 Ti, zwei RTX 2080) bereits zugeteilt, während CPU-Kapazität frei war. Deshalb verwendet der erste Pilot die bereits geprüfte A6000-Umgebung für alle GPU-Komponenten und die freien `minor`-CPUs für die acht QA-Teile. Modell-Dtypes und Verifier-Einstellungen bleiben damit wie in der bisherigen Clusterkonfiguration. Die unbegrenzte Anzahl erlaubter `minor`-Aufträge bedeutet keine sofortige Verfügbarkeit beliebig vieler GPUs.
 
@@ -32,6 +35,8 @@ Einreichung im Projektverzeichnis:
 ```bash
 bash scripts/submit_pilot_stages.sh
 ```
+
+Der eingefrorene ursprüngliche Starter legt zunächst die alte Reihenfolge an. Die separat geprüfte Umschaltung für den bereits laufenden Piloten ist in [operations/README.md](operations/README.md) dokumentiert. Es werden keine falschen J0-Abschlussdateien erstellt und keine Identitätsprüfungen abgeschaltet. Die CPU-Steuerung prüft dieselben Modell-/Code-/Software-/Datensatzidentitäten und schreibt das unveränderte Partformat, das die spätere ursprüngliche Zusammenführung verarbeitet.
 
 `artifacts/pilot_launch/<UTC-Zeitstempel>/submission.json` enthält die Job-IDs und Abhängigkeiten; `run.json` verweist ab Erstellung auf den übergeordneten, wiederaufnehmbaren Pilotlauf. Nach der Signalstufe enthält dessen `features_snapshot/` sämtliche festgehaltenen Signale samt Produzentenbelegen. `predictions.jsonl`, `metrics.json`, `comparison.json` und `conflict_analysis/` entstehen im selben übergeordneten Lauf. `pilot --stop-after judge_only`, `pilot-score` und `pilot --resume-run ... --use-signal-parts` sind die zugrunde liegenden Stufen. Der bisherige sequenzielle `pilot`-Befehl bleibt verfügbar.
 
