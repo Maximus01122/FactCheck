@@ -17,7 +17,7 @@ python3 --version
 for executable in python3.12 python3.11 python3.10 python3.8 apptainer singularity docker; do
     command -v "$executable" || true
 done
-ls -l /opt/micromamba/bin
+ls -l "${SLURM_SUBMIT_DIR}/.runtimes/bin"
 python3 -m venv --help >/dev/null
 if [[ -x "${SLURM_SUBMIT_DIR:-.}/.venv/bin/python" ]]; then
     "${SLURM_SUBMIT_DIR}/.venv/bin/python" - <<'PY'
