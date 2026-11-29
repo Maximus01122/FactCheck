@@ -49,7 +49,14 @@ def preflight_workers(config, names):
         )
 
 
-def run_pilot(config, resume_run=None, judge_factory=HFJudge):
+def run_pilot(
+    config,
+    resume_run=None,
+    judge_factory=HFJudge,
+    stop_after=None,
+    use_signal_parts=False,
+    on_run_created=None,
+):
     """Exactly two judge runs, with the complete signal pass strictly between them."""
     if config.data.get("provider") != "vitaminc":
         raise ValueError("Pilot requires the VitaminC dataset configuration")
@@ -92,6 +99,8 @@ def run_pilot(config, resume_run=None, judge_factory=HFJudge):
     run = create_run(
         config, "pilot", inputs, lock | {"judge_adapter_files": adapter_identity(adapter)}, resume_run
     )
+    if on_run_created:
+        on_run_created(run)
     state_path = run / "pilot_state.json"
     state = json.loads(state_path.read_text()) if state_path.exists() else {"phase": "created"}
     state.setdefault("stage_seconds", {})
@@ -130,6 +139,10 @@ def run_pilot(config, resume_run=None, judge_factory=HFJudge):
             )
         if not complete_child("judge_only_run"):
             raise RuntimeError("Judge-only run did not process every pilot example")
+        if stop_after == "judge_only":
+            state["phase"] = "judge_only_complete"
+            write_json(state_path, state)
+            return run
         state["phase"] = "signals"
         write_json(state_path, state)
         feature_path = run / "features_snapshot" / "pilot_evaluation.jsonl"
@@ -140,8 +153,19 @@ def run_pilot(config, resume_run=None, judge_factory=HFJudge):
             load_features(config, "pilot_evaluation", examples, lock, names, feature_path)
         else:
             start = time.monotonic()
-            signals, identities = score_examples(config, examples, lock, names)
+            producers = None
+            if use_signal_parts:
+                from .pilot_parts import merge_pilot_parts
+
+                signals, identities, producers = merge_pilot_parts(config, run, examples, lock, names)
+            else:
+                signals, identities = score_examples(config, examples, lock, names)
             path = save_features(config, "pilot_evaluation", examples, signals, identities)
+            if producers is not None:
+                receipt_path = path.with_suffix(".manifest.json")
+                receipt = json.loads(receipt_path.read_text())
+                receipt["producer_parts"] = producers
+                write_json(receipt_path, receipt)
             feature_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(path, feature_path)
             shutil.copy2(path.with_suffix(".manifest.json"), feature_path.with_suffix(".manifest.json"))

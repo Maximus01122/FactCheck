@@ -23,6 +23,14 @@ def main(argv=None):
         "pilot", help="Run judge only, then all signals, then judge with signals on the same sample"
     )
     pilot.add_argument("--resume-run")
+    pilot.add_argument("--stop-after", choices=["judge_only"])
+    pilot.add_argument("--use-signal-parts", action="store_true")
+    pilot.add_argument("--run-receipt", help="Persist parent run path immediately for dependent jobs")
+    parts = sub.add_parser("pilot-score", help="Compute checkpointed verifier shards after J0")
+    parts.add_argument("--run", required=True)
+    parts.add_argument("--verifiers", nargs="+", required=True)
+    parts.add_argument("--shard-index", type=int, default=0)
+    parts.add_argument("--num-shards", type=int, default=1)
     conflicts = sub.add_parser("analyze-conflicts", help="Reanalyse a completed pilot; no model inference")
     conflicts.add_argument("--run", required=True, help="Parent pilot run directory")
     for name in ("score", "evaluate"):
@@ -78,7 +86,34 @@ def main(argv=None):
     elif args.command == "pilot":
         from .pilot import run_pilot
 
-        result = {"pilot_run": str(run_pilot(config, args.resume_run))}
+        callback = (
+            (lambda path: write_json(config.path(args.run_receipt), {"pilot_run": str(path)}))
+            if args.run_receipt
+            else None
+        )
+        result = {
+            "pilot_run": str(
+                run_pilot(
+                    config,
+                    args.resume_run,
+                    stop_after=args.stop_after,
+                    use_signal_parts=args.use_signal_parts,
+                    on_run_created=callback,
+                )
+            )
+        }
+    elif args.command == "pilot-score":
+        from .pilot_parts import score_pilot_parts
+
+        result = {
+            "parts": score_pilot_parts(
+                config,
+                args.run,
+                args.verifiers,
+                args.shard_index,
+                args.num_shards,
+            )
+        }
     elif args.command == "analyze-conflicts":
         from .conflicts import analyze_pilot_run
 

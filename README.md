@@ -2,6 +2,36 @@
 
 Der Pilot vergleicht **Qwen/Qwen3.5-4B allein** mit **demselben Judge und vorab berechneten Verifier-Signalen**. Eingabe ist jeweils genau ein Claim und sein Source-Text. Die Referenz ist das unveränderte VitaminC-Label: `SUPPORTS`, `REFUTES` oder `NOT ENOUGH INFO`.
 
+## Ausführung des 1.000er-Piloten mit 1.024 Ausgabetokens
+
+Für den angeforderten Pilotstart wird `configs/cluster_pilot_1024.yaml` verwendet. Auf ausdrückliche Nutzerentscheidung erhalten **J0 und JE jeweils 1.024 neue Ausgabetokens** statt des bisherigen Defaults von 384. Modellrevision, Prompt, Datenstichprobe, Labels und sechs Komponenten bleiben festgelegt. Die historischen Zehner-Prüfungen bleiben mit ihrem ursprünglichen Budget erhalten. Die größere Ausgabegrenze wird vor der Auswertung festgelegt, nicht anhand der 1.000 Labels optimiert.
+
+Die Slurm-Regel `major_student` erlaubt einen laufenden Job und eine GPU gleichzeitig; `minor_student_prio` hat keine entsprechende Anzahlbegrenzung. Genutzt werden deshalb getrennte, voneinander abhängige Stufen:
+
+| Stufe | Ressourcen | Abhängigkeit |
+|---|---|---|
+| J0: alle 1.000 Fälle ohne Signale | Eine A6000-GPU, `major` | Vorprüfungen erfolgreich |
+| RefChecker: alle 1.000 Fälle | Eine A6000-GPU, `major` | J0 abgeschlossen |
+| MiniCheck, AlignScore, Entities und Similarity | Eine RTX-2080-Ti-GPU, `minor`; Modelle nacheinander | J0 abgeschlossen |
+| QAFactEval | Acht CPU-Teile mit je 125 Fällen, `minor`, höchstens vier gleichzeitig | J0 abgeschlossen |
+| JE: alle 1.000 Fälle mit vollständigen Signalen; gepaarte Auswertung und Konfliktanalyse | Eine A6000-GPU, `major` | Alle Verifier-Teile erfolgreich abgeschlossen |
+
+Die drei Signalaufträge laufen parallel. JE beginnt erst nach der vollständigen, geprüften Zusammenführung. Eine separate gleichzeitige JE-GPU wäre vor diesem Zeitpunkt ohne vollständige Eingaben. Während der CPU-Berechnung wird keine große GPU reserviert. QAFactEval nutzt weiterhin seine eingerichtete Umgebung mit `torch==1.6.0+cpu`; zusätzliche GPUs beschleunigen diesen CPU-Worker nicht automatisch.
+
+MiniCheck und Similarity erhalten für diese Pilotkonfiguration explizit `float32`, um auf den kleineren GPUs keinen impliziten Wechsel zwischen BF16 und FP16 auszulösen. AlignScore arbeitet bereits in FP32. RefChecker und Judge verwenden die bisherigen A6000-Einstellungen. Diese technischen Präzisierungen sind im aufgelösten Laufmanifest dokumentiert.
+
+Jeder Verifier-Teil besitzt eine eigene SQLite-Datei für Wiederaufnahme und einen Beleg mit Eingabe-IDs, Prüfsummen, Modell-/Code-/Softwareidentität sowie tatsächlicher Hardware. Fehlende oder doppelte Teile, andere Eingaben, Modellrevisionen, Methoden oder Bibliotheksversionen verhindern JE. Nur die ausdrücklich aktivierte Übertragung eingefrorener Scores zwischen CPU-/GPU-Hardware ist erlaubt: Hardwareinformationen bleiben erhalten, Cache-Schlüssel enthalten weiterhin die vollständige Produzentenidentität. Es findet keine Neuberechnung oder fingierte Gleichsetzung der Umgebungen statt. Gleiche IDs und Eingabeprüfsummen werden für beide Judge-Bedingungen geprüft.
+
+Einreichung im Projektverzeichnis:
+
+```bash
+bash scripts/submit_pilot_stages.sh
+```
+
+`artifacts/pilot_launch/<UTC-Zeitstempel>/submission.json` enthält die Job-IDs und Abhängigkeiten; `run.json` verweist ab Erstellung auf den übergeordneten, wiederaufnehmbaren Pilotlauf. Nach der Signalstufe enthält dessen `features_snapshot/` sämtliche festgehaltenen Signale samt Produzentenbelegen. `predictions.jsonl`, `metrics.json`, `comparison.json` und `conflict_analysis/` entstehen im selben übergeordneten Lauf. `pilot --stop-after judge_only`, `pilot-score` und `pilot --resume-run ... --use-signal-parts` sind die zugrunde liegenden Stufen. Der bisherige sequenzielle `pilot`-Befehl bleibt verfügbar.
+
+Aufräumen am 29.11.2026: Der abgebrochene lokale QA-Download wurde entfernt; die früheren lokalen Zweikomponenten-Prüfungen einschließlich originaler `dev.jsonl` sind nach Inhaltsprüfung unter `artifacts/archive/readiness_local_20261129.tar.gz` archiviert. Die vollständigen Clusterprüfungen bleiben lokal in `artifacts/readiness_cluster/` und auf dem Cluster in `artifacts/readiness/`. Auf dem Cluster wurden entpackte QA-Installerarchive entfernt und alte Setup-Protokolle nach `artifacts/archive/setup_logs_20261129/` verschoben. Gewichte, Umgebungen, Rohdaten des Piloten, Auswahlmanifeste und Originalergebnisse bleiben erhalten. Die Cleanup-Protokolle liegen unter `artifacts/archive/cleanup_*_20261129.json`.
+
 
 ## Entscheidungen und literaturbasierte Auswahl
 

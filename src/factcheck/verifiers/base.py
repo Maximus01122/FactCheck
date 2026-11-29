@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import copy
 import time
 from pathlib import Path
 
@@ -9,6 +10,21 @@ from ..resources import resolved_spec
 from ..runtime import Store, environment, seed_all
 from ..schema import Signal
 from .units import sentences
+
+
+def compatible_identity(saved, current, allow_hardware_transfer=False):
+    """Frozen scores may cross workers; cache keys still include full producer identity."""
+    if not allow_hardware_transfer:
+        return digest(saved) == digest(current)
+    values = []
+    for identity in (saved, current):
+        item = copy.deepcopy(identity)
+        env = item.get("environment", {})
+        env.pop("platform", None)
+        for key in ("devices", "mps"):
+            env.get("torch", {}).pop(key, None)
+        values.append(item)
+    return digest(values[0]) == digest(values[1])
 
 
 def configured_spec(config, lock, name):
@@ -153,7 +169,9 @@ def load_features(config, split, examples, lock, names, path_override=None):
         saved = manifest["identities"][name]
         current = signal_identity(config, lock, name, saved.get("worker"))
         # Worker receipts are verified during score. Evaluation needs no legacy worker process.
-        if digest(current) != digest(saved):
+        if not compatible_identity(
+            saved, current, config.evaluation.get("allow_feature_hardware_transfer", False)
+        ):
             raise ValueError(
                 f"Stale {name} features: configuration/code/environment changed; run score again"
             )
