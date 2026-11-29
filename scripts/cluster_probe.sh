@@ -19,3 +19,12 @@ for executable in python3.12 python3.11 python3.10 python3.8 apptainer singulari
 done
 ls -l /opt/micromamba/bin
 python3 -m venv --help >/dev/null
+if [[ -x "${SLURM_SUBMIT_DIR:-.}/.venv/bin/python" ]]; then
+    "${SLURM_SUBMIT_DIR}/.venv/bin/python" - <<'PY'
+import torch
+assert torch.cuda.is_available(), 'PyTorch cannot access the allocated GPU'
+x = torch.ones((8, 8), device='cuda')
+assert torch.isfinite(x @ x).all()
+print('Torch CUDA verified:', torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0))
+PY
+fi
