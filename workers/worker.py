@@ -27,6 +27,21 @@ def tree_hash(root):
     }
 
 
+def load_alignscore_state(model, state):
+    import torch
+
+    # Older Transformers serialized position_ids; newer RoBERTa rebuilds exactly
+    # the same non-persistent buffer from its config. Never ignore trained parameters.
+    name = "base_model.embeddings.position_ids"
+    if name in state and name not in model.state_dict():
+        expected = model.get_buffer(name)
+        supplied = state[name]
+        if supplied.shape != expected.shape or not torch.equal(supplied.cpu(), expected.cpu()):
+            raise ValueError("AlignScore checkpoint has incompatible position_ids")
+        state = {key: value for key, value in state.items() if key != name}
+    model.load_state_dict(state, strict=True)
+
+
 class Backend:
     def __init__(self, payload):
         self.spec = payload["spec"]
@@ -129,7 +144,7 @@ class Backend:
                 self.tokenizer = AutoTokenizer.from_pretrained(self.backbone, local_files_only=True)
                 self.model = BERTAlignModel(model=self.backbone, using_pretrained=False)
                 state = torch.load(self.ckpt, map_location="cpu", weights_only=False)
-                self.model.load_state_dict(state["state_dict"], strict=True)
+                load_alignscore_state(self.model, state["state_dict"])
                 self.model.to(self.device).eval()
             scores = []
             batch_size = self.options.get("batch_size", 8)
