@@ -5,6 +5,7 @@ import shutil
 import time
 
 from .data import load_examples, prepare
+from .conflicts import write_conflict_analysis
 from .evaluation import evaluate
 from .io import digest, file_hash, read_jsonl, write_json, write_jsonl
 from .metrics import paired_compare, report
@@ -60,6 +61,10 @@ def run_pilot(config, resume_run=None, judge_factory=HFJudge):
         raise ValueError("Pilot requires exactly one baseline and one ensemble condition")
     if config.conditions[baseline] or not config.conditions[ensemble]:
         raise ValueError("Baseline must have no signals; ensemble must have configured signals")
+    if config.conflict_analysis.enabled and set(config.conflict_analysis.support_rules) - set(
+        config.conditions[ensemble]
+    ):
+        raise ValueError("Conflict-analysis verifiers must belong to the pilot ensemble")
     # A resumed ensemble can use its frozen features without any live legacy worker.
     if not resume_run:
         preflight_workers(config, config.conditions[ensemble])
@@ -142,6 +147,19 @@ def run_pilot(config, resume_run=None, judge_factory=HFJudge):
             shutil.copy2(path.with_suffix(".manifest.json"), feature_path.with_suffix(".manifest.json"))
             state["features_sha256"] = file_hash(feature_path)
             state["stage_seconds"]["signals"] = time.monotonic() - start
+        if config.conflict_analysis.enabled:
+            state["phase"] = "conflict_analysis"
+            write_json(state_path, state)
+            signals, _ = load_features(config, "pilot_evaluation", examples, lock, names, feature_path)
+            output = write_conflict_analysis(
+                config,
+                examples,
+                signals,
+                names,
+                run / "conflict_analysis",
+                provenance={"features_sha256": state["features_sha256"], "phase": "signals_only"},
+            )
+            state["conflict_analysis"] = str(output)
         state["phase"] = "judge_with_signals"
         write_json(state_path, state)
         if not complete_child("judge_with_signals_run"):
@@ -172,6 +190,26 @@ def run_pilot(config, resume_run=None, judge_factory=HFJudge):
             generation_configuration_sha256=digest(config.judge.model_dump(mode="json")),
         )
         write_json(run / "comparison.json", comparison)
+        if config.conflict_analysis.enabled:
+            write_conflict_analysis(
+                config,
+                examples,
+                signals,
+                names,
+                run / "conflict_analysis",
+                left,
+                right,
+                provenance={
+                    "features_sha256": state["features_sha256"],
+                    "phase": "paired_judge_comparison",
+                    "left_predictions_sha256": file_hash(
+                        config.path(state["judge_only_run"]) / "predictions.jsonl"
+                    ),
+                    "right_predictions_sha256": file_hash(
+                        config.path(state["judge_with_signals_run"]) / "predictions.jsonl"
+                    ),
+                },
+            )
         state["phase"] = "complete"
         state["predictions_per_condition"] = len(examples)
         write_json(state_path, state)

@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from factcheck.config import VerifierSpec
+from factcheck.config import ConflictAnalysisSpec, SupportDecisionRule, VerifierSpec
+from factcheck.conflicts import analyze_pilot_run
 from factcheck.data import prepare
 from factcheck.io import read_jsonl, write_json, write_jsonl
 from factcheck.pilot import run_pilot
@@ -116,3 +117,94 @@ def test_missing_legacy_worker_fails_before_loading_judge(pilot_project):
 
     with pytest.raises(RuntimeError, match="setup incomplete before model loading"):
         run_pilot(pilot_project, judge_factory=must_not_load)
+
+
+@pytest.mark.parametrize("interrupt_analysis", [False, True])
+def test_conflict_analysis_runs_before_ensemble_and_can_be_reanalysed_without_models(
+    pilot_project, monkeypatch, interrupt_analysis
+):
+    cfg = pilot_project
+    cfg.verifiers = {
+        n: VerifierSpec(backend="fixture", options={"score": score})
+        for n, score in (("cue", 0.9), ("other", 0.1))
+    }
+    cfg.conditions["JE"] = ["cue", "other"]
+    cfg.conflict_analysis = ConflictAnalysisSpec(
+        enabled=True,
+        support_rules={n: SupportDecisionRule(threshold=0.5, origin="fixed_test") for n in cfg.verifiers},
+    )
+    events = []
+
+    class Verifier:
+        semantics = "fixture"
+
+        def __init__(self, spec, config):
+            self.value = spec.options["score"]
+
+        def score(self, example, name):
+            events.append("signal")
+            return Signal(name=name, status="ok", score=self.value, semantics="fixture")
+
+        def close(self):
+            pass
+
+    class Judge:
+        def __init__(self, spec):
+            pass
+
+        def generate(self, messages):
+            payload = json.loads(messages[1]["content"])
+            if "verifier_signals" in payload:
+                checks = list(cfg.path("runs").glob("*/conflict_analysis/summary.json"))
+                assert len(checks) == 1
+                assert json.loads(checks[0].read_text())["judge_comparison_available"] is False
+                assert set(payload) == {"claim", "source", "verifier_signals"}
+                assert all(set(v) == {"score"} for v in payload["verifier_signals"].values())
+                events.append("ensemble")
+            else:
+                events.append("baseline")
+            return {"text": '{"label":"SUPPORTS","explanation":null,"evidence_ids":[]}'}
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("factcheck.verifiers.base.make_verifier", Verifier)
+    if interrupt_analysis:
+        from factcheck import pilot
+
+        original_write = pilot.write_conflict_analysis
+        armed = [True]
+
+        def interrupted_write(*args, **kwargs):
+            output = original_write(*args, **kwargs)
+            if armed[0]:
+                armed[0] = False
+                raise KeyboardInterrupt("Interrupted after saved conflict analysis")
+            return output
+
+        monkeypatch.setattr(pilot, "write_conflict_analysis", interrupted_write)
+        with pytest.raises(KeyboardInterrupt):
+            run_pilot(cfg, judge_factory=Judge)
+        assert events == ["baseline"] * 2 + ["signal"] * 4
+        state = next(cfg.path("runs").glob("*/pilot_state.json"))
+        run = run_pilot(cfg, resume_run=str(state.parent), judge_factory=Judge)
+    else:
+        run = run_pilot(cfg, judge_factory=Judge)
+    assert events == ["baseline"] * 2 + ["signal"] * 4 + ["ensemble"] * 2
+    original = (run / "conflict_analysis/summary.json").read_bytes()
+    summary = json.loads(original)
+    assert summary["judge_comparison_available"] is True
+    assert summary["overall"]["pairwise"]["cue/other"]["threshold_disagreement"]["rate"] == 1
+    # Alter only analysis thresholds: immutable model outputs and original report stay intact.
+    cfg.conflict_analysis.support_rules["cue"].threshold = 0.95
+    output = analyze_pilot_run(cfg, run)
+    assert json.loads((output / "summary.json").read_text())["overall"]["pattern_counts"] == {
+        "agree_not_supported": 2
+    }
+    assert (run / "conflict_analysis/summary.json").read_bytes() == original
+    assert len(events) == 8
+    # Reanalysis must check the frozen feature receipt rather than trusting arbitrary edited scores.
+    with (run / "features_snapshot/pilot_evaluation.jsonl").open("a") as f:
+        f.write("\n")
+    with pytest.raises(ValueError, match="features changed"):
+        analyze_pilot_run(cfg, run)

@@ -1,7 +1,7 @@
 """Real-model integration checks on ten fixed VitaminC validation examples.
 
-Run each verifier in a fresh process. These checks never modify pilot data,
-fit thresholds, or claim to measure verifier quality on ten examples.
+Model checks run under Slurm; --conflicts reuses saved outputs without inference.
+These checks never modify pilot data, fit thresholds, or measure quality on ten examples.
 """
 
 from __future__ import annotations
@@ -15,13 +15,14 @@ from collections import Counter
 from pathlib import Path
 
 from factcheck.config import load_config
+from factcheck.conflicts import write_conflict_analysis
 from factcheck.data import load_examples, vitaminc_example
 from factcheck.io import digest, file_hash, read_jsonl, write_json, write_jsonl
 from factcheck.prompts import parse_judgment, prompt_messages
 from factcheck.models import HFJudge
 from factcheck.resources import download, resolve_models
 from factcheck.runtime import code_identity, environment, seed_all
-from factcheck.schema import Example, LABELS, Signal, Split
+from factcheck.schema import Example, LABELS, Prediction, Signal, Split
 from factcheck.verifiers.base import score_examples, signal_identity
 
 
@@ -91,6 +92,99 @@ def sample(config, root):
     return selected
 
 
+def analyze_saved_conflicts(config, root, examples):
+    names = config.conditions[config.evaluation.get("pilot_ensemble", "JE")]
+    signals = {e.id: {} for e in examples}
+    sources = {"examples.jsonl": file_hash(root / "examples.jsonl")}
+    for name in names:
+        path = root / f"{name}.signals.jsonl"
+        receipt = json.loads((root / f"{name}.report.json").read_text())
+        if receipt["status"] != "passed" or receipt["signals_sha256"] != file_hash(path):
+            raise ValueError(f"{name}: saved signal report/file mismatch")
+        if receipt["sample_sha256"] != sources["examples.jsonl"]:
+            raise ValueError(f"{name}: saved signals belong to another sample")
+        stored = read_jsonl(path)
+        if len(stored) != len(examples) or {r["example_id"] for r in stored} != set(signals):
+            raise ValueError(f"{name}: saved signal IDs do not match")
+        for row in stored:
+            signals[row["example_id"]][name] = Signal.model_validate(row["signal"])
+        sources[path.name] = file_hash(path)
+    predictions = {}
+    for condition in (
+        config.evaluation.get("pilot_baseline", "J0"),
+        config.evaluation.get("pilot_ensemble", "JE"),
+    ):
+        path = root / f"judge_{condition}.jsonl"
+        stored = read_jsonl(path)
+        indexed = {r["example_id"]: r for r in stored}
+        if len(indexed) != len(stored) or set(indexed) != set(signals):
+            raise ValueError("Saved judge IDs do not match")
+        output = []
+        for e in examples:
+            r = indexed[e.id]
+            expected = prompt_messages(
+                config.path(config.prompt).read_text(),
+                e,
+                {n: signals[e.id][n] for n in config.conditions[condition]},
+                config.prompt_signal_scales,
+                config.prompt_score_normalization,
+            )
+            if r["condition"] != condition or r["messages"] != expected:
+                raise ValueError("Saved readiness prompt/input changed")
+            raw = r["raw"]
+            prediction = None
+            error = None
+            json_valid = schema_valid = False
+            try:
+                from factcheck.prompts import strict_json
+
+                strict_json(raw["text"])
+                json_valid = True
+                parsed = parse_judgment(raw["text"], {s.id for s in e.evidence})
+                schema_valid = True
+                if raw.get("truncated", False):
+                    raise ValueError("Generation reached token limit")
+                prediction = parsed
+            except (ValueError, TypeError) as exc:
+                error = str(exc)
+            output.append(
+                Prediction(
+                    example_id=e.id,
+                    dataset=e.dataset,
+                    group_id=e.group_id,
+                    split=e.split,
+                    condition=condition,
+                    input_hash=digest(e.judge_input()),
+                    prompt_hash=digest(expected),
+                    status="ok" if prediction else "error",
+                    gold=e.gold,
+                    prediction=prediction,
+                    raw_response=raw["text"],
+                    json_valid=json_valid,
+                    schema_valid=schema_valid,
+                    error=error,
+                    signals={n: signals[e.id][n] for n in config.conditions[condition]},
+                ).model_dump(mode="json")
+            )
+        predictions[condition] = output
+        sources[path.name] = file_hash(path)
+    left, right = list(predictions.values())
+    return write_conflict_analysis(
+        config,
+        examples,
+        signals,
+        names,
+        root / "conflict_analysis",
+        left,
+        right,
+        provenance={
+            "source_files": sources,
+            "readiness_adapter_sha256": file_hash(Path(__file__)),
+            "purpose": "Ten development checks only; not the 1000-case pilot",
+        },
+    )
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(__doc__)
     p.add_argument("--config", default="configs/pilot.yaml")
@@ -98,14 +192,25 @@ def main(argv=None):
     p.add_argument("--judge", choices=["J0", "JE"])
     p.add_argument("--prepare", action="store_true")
     p.add_argument("--assemble", action="store_true")
+    p.add_argument("--conflicts", action="store_true", help="Analyse saved checks without model inference")
+    p.add_argument("--readiness-dir", help="Saved readiness directory; only with --conflicts")
     p.add_argument(
         "--all", action="store_true", help="Both judge conditions and all verifiers in one process"
     )
     args = p.parse_args(argv)
+    if args.readiness_dir and not args.conflicts:
+        p.error("--readiness-dir is only supported for saved --conflicts analysis")
     config = load_config(args.config)
-    root = config.path(config.artifacts_dir) / "readiness"
+    root = (
+        config.path(args.readiness_dir)
+        if args.readiness_dir
+        else config.path(config.artifacts_dir) / "readiness"
+    )
     root.mkdir(parents=True, exist_ok=True)
     examples = sample(config, root)
+    if args.conflicts:
+        print(analyze_saved_conflicts(config, root, examples), flush=True)
+        return
     if args.all:
         # Keep the imported Transformers registry warm on the shared filesystem,
         # while model.close() still frees each model before the following stage.

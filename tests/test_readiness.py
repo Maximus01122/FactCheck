@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from factcheck.config import VerifierSpec
-from factcheck.io import file_hash, write_json, write_jsonl
+from factcheck.config import ConflictAnalysisSpec, SupportDecisionRule, VerifierSpec
+from factcheck.io import file_hash, read_jsonl, write_json, write_jsonl
 from factcheck.pilot import preflight_workers
-from factcheck.schema import Evidence
+from factcheck.schema import Evidence, Signal
 from factcheck.verifiers.base import score_examples
 
 
@@ -108,3 +108,58 @@ def test_entity_worker_is_included_in_preflight(project):
     }
     with pytest.raises(RuntimeError, match="worker executable is not installed"):
         preflight_workers(project, ["entities"])
+
+
+def test_saved_readiness_conflicts_preserve_invalid_judge_output_without_loading_models(project, example):
+    script = script_module("check_readiness")
+    project.conditions = {"J0": [], "JE": ["a", "b"]}
+    project.verifiers = {n: VerifierSpec(backend="fixture") for n in ("a", "b")}
+    project.conflict_analysis = ConflictAnalysisSpec(
+        enabled=True,
+        support_rules={n: SupportDecisionRule(threshold=0.5, origin="fixture") for n in ("a", "b")},
+    )
+    root = project.path("artifacts/saved_readiness")
+    root.mkdir(parents=True)
+    write_jsonl(root / "examples.jsonl", [example])
+    signals = {
+        n: Signal(name=n, status="ok", score=value, semantics="fixture")
+        for n, value in (("a", 0.9), ("b", 0.1))
+    }
+    for name, signal in signals.items():
+        path = root / f"{name}.signals.jsonl"
+        write_jsonl(path, [{"example_id": example.id, "signal": signal.model_dump()}])
+        write_json(
+            root / f"{name}.report.json",
+            {
+                "status": "passed",
+                "signals_sha256": file_hash(path),
+                "sample_sha256": file_hash(root / "examples.jsonl"),
+            },
+        )
+    for condition, text in (
+        ("J0", '{"label":"SUPPORTS","explanation":null,"evidence_ids":[]}'),
+        ("JE", '{"label":'),
+    ):
+        messages = script.prompt_messages(
+            project.path(project.prompt).read_text(), example, signals if condition == "JE" else {}, {}, {}
+        )
+        write_jsonl(
+            root / f"judge_{condition}.jsonl",
+            [
+                {
+                    "example_id": example.id,
+                    "condition": condition,
+                    "messages": messages,
+                    "raw": {"text": text, "truncated": condition == "JE"},
+                }
+            ],
+        )
+    output = script.analyze_saved_conflicts(project, root, [example])
+    rows = read_jsonl(output / "examples.jsonl")
+    assert rows[0]["pattern"] == "disagreement"
+    assert rows[0]["judge"]["transition"] == "harmed"
+    assert rows[0]["judge"]["right"]["status"] == "error"
+    with (root / "a.signals.jsonl").open("a") as f:
+        f.write("\n")
+    with pytest.raises(ValueError, match="report/file mismatch"):
+        script.analyze_saved_conflicts(project, root, [example])

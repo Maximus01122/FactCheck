@@ -74,6 +74,31 @@ class ScoreNormalization(Record):
         return self
 
 
+class SupportDecisionRule(Record):
+    threshold: float = Field(ge=0, le=1)
+    uncertainty_margin: float = Field(default=0.0, ge=0, le=0.5)
+    origin: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def bounded_band(self):
+        if not self.uncertainty_margin <= self.threshold <= 1 - self.uncertainty_margin:
+            raise ValueError("Uncertainty band must remain inside the raw 0-1 support scale")
+        return self
+
+
+class ConflictAnalysisSpec(Record):
+    enabled: bool = False
+    support_rules: dict[str, SupportDecisionRule] = Field(default_factory=dict)
+    review_random: int = Field(default=50, ge=0)
+    review_conflict: int = Field(default=50, ge=0)
+
+    @model_validator(mode="after")
+    def enough_rules(self):
+        if self.enabled and len(self.support_rules) < 2:
+            raise ValueError("Conflict analysis requires at least two explicit support rules")
+        return self
+
+
 class Experiment(Record):
     name: str = "pilot"
     seed: int = 20261129
@@ -93,12 +118,20 @@ class Experiment(Record):
     data: dict[str, Any] = Field(default_factory=dict)
     training: TrainingSpec = Field(default_factory=TrainingSpec)
     evaluation: dict[str, Any] = Field(default_factory=dict)
+    conflict_analysis: ConflictAnalysisSpec = Field(default_factory=ConflictAnalysisSpec)
     deterministic_algorithms: bool = False
     bootstrap_samples: int = 2000
     loaded_configs: dict[str, str] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def known_verifiers(self):
+        for name in self.conflict_analysis.support_rules:
+            if name not in self.verifiers:
+                raise ValueError(f"Unknown conflict-analysis verifier: {name}")
+            if self.verifiers[name].backend in {"entities", "similarity"}:
+                raise ValueError(f"{name}: auxiliary signals are not claim-support decisions")
+            if self.conflict_analysis.enabled and not self.verifiers[name].enabled:
+                raise ValueError(f"{name}: conflict-analysis verifier is disabled")
         if unknown_scales := set(self.prompt_signal_scales) - set(self.verifiers):
             raise ValueError(f"Unknown verifier names in prompt_signal_scales: {sorted(unknown_scales)}")
         if unknown_normalizers := set(self.prompt_score_normalization) - set(self.verifiers):

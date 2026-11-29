@@ -130,6 +130,19 @@ evaluation:
   allow_signal_errors: false
   pilot_baseline: J0
   pilot_ensemble: JE
+conflict_analysis:
+  enabled: true
+  support_rules:
+    minicheck:
+      threshold: 0.5
+      uncertainty_margin: 0.05
+      origin: fixed_exploratory_not_calibrated_on_pilot
+    alignscore:
+      threshold: 0.5
+      uncertainty_margin: 0.05
+      origin: fixed_exploratory_not_calibrated_on_pilot
+  review_random: 50
+  review_conflict: 50
 training:
   method: sft
   condition: JE

@@ -1,0 +1,681 @@
+{
+  "scope": "Publication metadata and author README accessibility audit; not full-paper re-reading or model tests",
+  "source_file_sha256": "7d821e3b7ff95c497a7f8dbd58d94b898631404ddd28861b831ba1c81aead399",
+  "results": [
+    {
+      "candidate": "FactCC",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2020.emnlp-main.750/",
+      "checked_utc": "2026-11-29T21:03:22.981798+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2020.emnlp-main.750/",
+      "sha256": "72bd540b75e891ce497f740356b92551602ec942c24243ddc642ef6567145db8",
+      "page_title": "Evaluating the Factual Consistency of Abstractive Text Summarization - ACL Anthology"
+    },
+    {
+      "candidate": "FactCC",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/salesforce/factCC/master/README.md",
+      "checked_utc": "2026-11-29T21:03:22.982556+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/salesforce/factCC/master/README.md",
+      "sha256": "d8e8a4dbc48b22e4e05de191b9a93fafd78698ab5b66ec0bfb37e7eec2fbe607",
+      "page_title": null
+    },
+    {
+      "candidate": "SummaC",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2022.tacl-1.10/",
+      "checked_utc": "2026-11-29T21:03:22.982725+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2022.tacl-1.10/",
+      "sha256": "c932a34f00f89bb95965d1c45fc2c22e16d0be450091dfc27897fc30893bb9fe",
+      "page_title": "SummaC: Re-Visiting NLI-based Models for Inconsistency Detection in Summarization - ACL Anthology"
+    },
+    {
+      "candidate": "SummaC",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/tingofurro/summac/master/README.md",
+      "checked_utc": "2026-11-29T21:03:22.983364+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/tingofurro/summac/master/README.md",
+      "sha256": "6f8b56ba60256ab405d4e99b24e9266be492e220d0e5592432c24ec0c91dee0b",
+      "page_title": null
+    },
+    {
+      "candidate": "AlignScore",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2023.acl-long.634/",
+      "checked_utc": "2026-11-29T21:03:22.983529+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2023.acl-long.634/",
+      "sha256": "448ef50c52b9431b902042ee7766447d93167d84de0f81fe8f6f5fba925ea8fc",
+      "page_title": "AlignScore: Evaluating Factual Consistency with A Unified Alignment Function - ACL Anthology"
+    },
+    {
+      "candidate": "AlignScore",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/yuh-zha/AlignScore/main/README.md",
+      "checked_utc": "2026-11-29T21:03:22.983663+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/yuh-zha/AlignScore/main/README.md",
+      "sha256": "2eb21b5c781e9af377f88817e5c9d57c0000b6484646f703918bd27fbd029604",
+      "page_title": null
+    },
+    {
+      "candidate": "FENICE",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2024.findings-acl.841/",
+      "checked_utc": "2026-11-29T21:03:23.735600+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2024.findings-acl.841/",
+      "sha256": "b7accea4a92ddbb48094809130a04ebe00de4c862d89ee87e0be717c77fcc33e",
+      "page_title": "FENICE: Factuality Evaluation of summarization based on Natural language Inference and Claim Extraction - ACL Anthology"
+    },
+    {
+      "candidate": "FENICE",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/Babelscape/FENICE/master/README.md",
+      "checked_utc": "2026-11-29T21:03:23.747075+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/Babelscape/FENICE/master/README.md",
+      "sha256": "8b04fff012382c50708c308e54372e34fe4294083be34ac222dc36900eb894e3",
+      "page_title": null
+    },
+    {
+      "candidate": "QAGS",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2020.acl-main.450/",
+      "checked_utc": "2026-11-29T21:03:23.851303+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2020.acl-main.450/",
+      "sha256": "cc659fb46f63e971b73e9e3eb1ecc95a671f95cb5efc2974b0d51b658a99dae4",
+      "page_title": "Asking and Answering Questions to Evaluate the Factual Consistency of Summaries - ACL Anthology"
+    },
+    {
+      "candidate": "QAGS",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/W4ngatang/qags/master/README.md",
+      "checked_utc": "2026-11-29T21:03:23.862346+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/W4ngatang/qags/master/README.md",
+      "sha256": "b8c52dab2ca5fc9be3b6898d3b416b324d8428931390421c962ec4797c738370",
+      "page_title": null
+    },
+    {
+      "candidate": "FEQA",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2020.acl-main.454/",
+      "checked_utc": "2026-11-29T21:03:23.872707+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2020.acl-main.454/",
+      "sha256": "661ee8c3008a3ef7217325371a2077d57e4782bb769c45212116f23b2af48ded",
+      "page_title": "FEQA: A Question Answering Evaluation Framework for Faithfulness Assessment in Abstractive Summarization - ACL Anthology"
+    },
+    {
+      "candidate": "FEQA",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/esdurmus/feqa/master/README.md",
+      "checked_utc": "2026-11-29T21:03:23.910892+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/esdurmus/feqa/master/README.md",
+      "sha256": "9a3dbe0053855a2cb4da45cbef31d89961ccba039f5368c64c8ae792815338b5",
+      "page_title": null
+    },
+    {
+      "candidate": "QAFactEval",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2022.naacl-main.187/",
+      "checked_utc": "2026-11-29T21:03:24.300009+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2022.naacl-main.187/",
+      "sha256": "2ae0b1cca45f994d2ac9b6798b7b3afa2c0b7b2d52c84376957f3088c61c8965",
+      "page_title": "QAFactEval: Improved QA-Based Factual Consistency Evaluation for Summarization - ACL Anthology"
+    },
+    {
+      "candidate": "QAFactEval",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/salesforce/QAFactEval/master/README.md",
+      "checked_utc": "2026-11-29T21:03:24.405453+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/salesforce/QAFactEval/master/README.md",
+      "sha256": "2e40ed8e2ba857fa296252de086c30429411fc0e65414ed49b31072b56c4d71c",
+      "page_title": null
+    },
+    {
+      "candidate": "Q2",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2021.emnlp-main.619/",
+      "checked_utc": "2026-11-29T21:03:24.417302+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2021.emnlp-main.619/",
+      "sha256": "25db3754a89dd46dda3354ca52c720413a06105288e932c761c823a1851976da",
+      "page_title": "Q2: Evaluating Factual Consistency in Knowledge-Grounded Dialogues via Question Generation and Question Answering - ACL Anthology"
+    },
+    {
+      "candidate": "Q2",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/orhonovich/q-squared/main/README.md",
+      "checked_utc": "2026-11-29T21:03:24.433638+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/orhonovich/q-squared/main/README.md",
+      "sha256": "b2104714050575a276f0986fb1c1bc95257e1edbf117e0d1e4f223a94eadb8ca",
+      "page_title": null
+    },
+    {
+      "candidate": "MQAG",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2023.ijcnlp-main.4/",
+      "checked_utc": "2026-11-29T21:03:24.486579+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2023.ijcnlp-main.4/",
+      "sha256": "1cb1836d214f20f1956573a41167cf4d47864af9f999fd82ec7c6c49608b2155",
+      "page_title": "MQAG: Multiple-choice Question Answering and Generation for Assessing Information Consistency in Summarization - ACL Anthology"
+    },
+    {
+      "candidate": "MQAG",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/potsawee/mqag0/main/README.md",
+      "checked_utc": "2026-11-29T21:03:24.492180+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/potsawee/mqag0/main/README.md",
+      "sha256": "94b33cedec535423bec584d0daa5c51ff6c1095d0faf6112e7593138ddb23dad",
+      "page_title": null
+    },
+    {
+      "candidate": "FactGraph",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2022.naacl-main.236/",
+      "checked_utc": "2026-11-29T21:03:24.939042+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2022.naacl-main.236/",
+      "sha256": "ff5712706a3f8981f8f7c2419a4f107f1331845189ddc41b3dc9472dc538aa7e",
+      "page_title": "FactGraph: Evaluating Factuality in Summarization with Semantic Graph Representations - ACL Anthology"
+    },
+    {
+      "candidate": "FactGraph",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/amazon-science/fact-graph/main/README.md",
+      "checked_utc": "2026-11-29T21:03:24.948455+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/amazon-science/fact-graph/main/README.md",
+      "sha256": "2ad7ee0b59e5f16a0a88caf512f8f90d50aee51406db5e7b14df316587c4238b",
+      "page_title": null
+    },
+    {
+      "candidate": "SRLScore",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2023.starsem-1.9/",
+      "checked_utc": "2026-11-29T21:03:24.953612+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2023.starsem-1.9/",
+      "sha256": "4b6b29362114f4c26b6c3a477d9e3490be3db68ab0e6dd68e351b5f35df07f62",
+      "page_title": "Evaluating Factual Consistency of Texts with Semantic Role Labeling - ACL Anthology"
+    },
+    {
+      "candidate": "SRLScore",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/heyjing/SRLScore/main/README.md",
+      "checked_utc": "2026-11-29T21:03:25.057791+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/heyjing/SRLScore/main/README.md",
+      "sha256": "79b95115b48f54988a405230a300d84da82415a86343deb347813b3708579d3e",
+      "page_title": null
+    },
+    {
+      "candidate": "FineGrainFact",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2023.findings-acl.402/",
+      "checked_utc": "2026-11-29T21:03:25.136572+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2023.findings-acl.402/",
+      "sha256": "b43d5f77ed15b2fa73b0caba59f4f9c6ac7ff08d0c73f5d51bae6e306af3b218",
+      "page_title": "Interpretable Automatic Fine-grained Inconsistency Detection in Text Summarization - ACL Anthology"
+    },
+    {
+      "candidate": "FineGrainFact",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/kenchan0226/FineGrainedFact/main/README.md",
+      "checked_utc": "2026-11-29T21:03:25.192757+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/kenchan0226/FineGrainedFact/main/README.md",
+      "sha256": "9e6da7631eff7cbbd042756db1e8d5eaa4d94c39d54a7eaf9c145e45829131fb",
+      "page_title": null
+    },
+    {
+      "candidate": "FIZZ",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2024.emnlp-main.3/",
+      "checked_utc": "2026-11-29T21:03:25.478659+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2024.emnlp-main.3/",
+      "sha256": "0e706ad9267a25b4bcc41d7c1c8a2494d3fe3a41cfeb5ce5f11d853d6990eea9",
+      "page_title": "FIZZ: Factual Inconsistency Detection by Zoom-in Summary and Zoom-out Document - ACL Anthology"
+    },
+    {
+      "candidate": "FIZZ",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/plm3332/FIZZ/main/README.md",
+      "checked_utc": "2026-11-29T21:03:25.564327+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/plm3332/FIZZ/main/README.md",
+      "sha256": "391f547f7fd0e59f5cbe69d2cf2e25e9f485b4448e14120102d48b9125d4dff6",
+      "page_title": null
+    },
+    {
+      "candidate": "MiniCheck",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2024.emnlp-main.499/",
+      "checked_utc": "2026-11-29T21:03:25.576335+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2024.emnlp-main.499/",
+      "sha256": "e55d34da89d00fa61f864b3c33173e748eb3d33fe6c87afe86d5e29a43b3d091",
+      "page_title": "MiniCheck: Efficient Fact-Checking of LLMs on Grounding Documents - ACL Anthology"
+    },
+    {
+      "candidate": "MiniCheck",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/Liyan06/MiniCheck/main/README.md",
+      "checked_utc": "2026-11-29T21:03:25.580532+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/Liyan06/MiniCheck/main/README.md",
+      "sha256": "0e93835c8414847d0b349ee7830537e00d45e5d06ba55fbb6254fe14d4343776",
+      "page_title": null
+    },
+    {
+      "candidate": "VeriScore",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2024.findings-emnlp.552/",
+      "checked_utc": "2026-11-29T21:03:25.759619+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2024.findings-emnlp.552/",
+      "sha256": "bb0bf79e9636474164bfd83ae9a3046f01216f9773e470ea827cd7b8ee1dd296",
+      "page_title": "VeriScore: Evaluating the factuality of verifiable claims in long-form text generation - ACL Anthology"
+    },
+    {
+      "candidate": "VeriScore",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/Yixiao-Song/VeriScore/main/README.md",
+      "checked_utc": "2026-11-29T21:03:25.834683+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/Yixiao-Song/VeriScore/main/README.md",
+      "sha256": "bd5a0e7f8abcd99cc926177a5226e358593c769fa62e988a91904d5ee3ea27f7",
+      "page_title": null
+    },
+    {
+      "candidate": "VeriFastScore",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2025.findings-emnlp.491/",
+      "checked_utc": "2026-11-29T21:03:26.129860+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2025.findings-emnlp.491/",
+      "sha256": "3b92837d1653c4c9d40430d71cae697fb43e791dbfdb0595217fbde7b6aa77ef",
+      "page_title": "VeriFastScore: Speeding up long-form factuality evaluation - ACL Anthology"
+    },
+    {
+      "candidate": "VeriFastScore",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/RishanthRajendhran/VeriFastScore/main/README.md",
+      "checked_utc": "2026-11-29T21:03:26.130127+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/RishanthRajendhran/VeriFastScore/main/README.md",
+      "sha256": "6b737bb9d3d1ed2e27475077f6636fa9e52fbe4c96b27caa2995b012b716f66f",
+      "page_title": null
+    },
+    {
+      "candidate": "VeriFact",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2025.emnlp-main.905/",
+      "checked_utc": "2026-11-29T21:03:26.143604+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2025.emnlp-main.905/",
+      "sha256": "062452df7816f9194b63f3f9338cc0728c30dd070729e34773ba0ab9cc2cdc51",
+      "page_title": "VeriFact: Enhancing Long-Form Factuality Evaluation with Refined Fact Extraction and Reference Facts - ACL Anthology"
+    },
+    {
+      "candidate": "VeriFact",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/launchnlp/VeriFact/main/README.md",
+      "checked_utc": "2026-11-29T21:03:26.293781+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/launchnlp/VeriFact/main/README.md",
+      "sha256": "93c1a73f9e1424e277aa2dc7dd555d21c7b8ef1a4d4652a8c185d2ab3417c86f",
+      "page_title": null
+    },
+    {
+      "candidate": "ACUEval",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2024.findings-acl.597/",
+      "checked_utc": "2026-11-29T21:03:26.346140+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2024.findings-acl.597/",
+      "sha256": "eab571c73a24823852a6fd35bdbed33f80adf2b3cb0e190d406810bd402e296b",
+      "page_title": "ACUEval: Fine-grained Hallucination Evaluation and Correction for Abstractive Summarization - ACL Anthology"
+    },
+    {
+      "candidate": "ACUEval",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/meetdavidwan/acueval/main/README.md",
+      "checked_utc": "2026-11-29T21:03:26.373771+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/meetdavidwan/acueval/main/README.md",
+      "sha256": "93338d665c76430f4afe316aca9c19b5a157ce266845dca7dbdb5f193f6bd093",
+      "page_title": null
+    },
+    {
+      "candidate": "RefChecker",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2024.emnlp-main.395/",
+      "checked_utc": "2026-11-29T21:03:26.719317+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2024.emnlp-main.395/",
+      "sha256": "697d84df05a539b1bd7b64cb656a3ac735bf3c5d3a762d52919121527aa5131d",
+      "page_title": "Knowledge-Centric Hallucination Detection - ACL Anthology"
+    },
+    {
+      "candidate": "RefChecker",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/amazon-science/RefChecker/main/README.md",
+      "checked_utc": "2026-11-29T21:03:26.805031+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/amazon-science/RefChecker/main/README.md",
+      "sha256": "5bebc54d5cebd187de4b14adc261e1117ce3999579034ee2a3cb9ff20a119ba3",
+      "page_title": null
+    },
+    {
+      "candidate": "AttrScore",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2023.findings-emnlp.307/",
+      "checked_utc": "2026-11-29T21:03:26.821128+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2023.findings-emnlp.307/",
+      "sha256": "c72ab685559971cadedf9fbdff3d900b9853b86f3eb829bf20859e58da3915c6",
+      "page_title": "Automatic Evaluation of Attribution by Large Language Models - ACL Anthology"
+    },
+    {
+      "candidate": "AttrScore",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/OSU-NLP-Group/AttrScore/main/README.md",
+      "checked_utc": "2026-11-29T21:03:26.866409+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/OSU-NLP-Group/AttrScore/main/README.md",
+      "sha256": "78dc15c6ad0865ed4c01d0c7b5fc09155b9c374f301aa61135cd4bb309ea0629",
+      "page_title": null
+    },
+    {
+      "candidate": "ARES",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2024.naacl-long.20/",
+      "checked_utc": "2026-11-29T21:03:26.881903+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2024.naacl-long.20/",
+      "sha256": "b16fb6e3e14fb5cf7cde4988d94a460098fa8c9490a1a56c39af9a87c43c1aa3",
+      "page_title": "ARES: An Automated Evaluation Framework for Retrieval-Augmented Generation Systems - ACL Anthology"
+    },
+    {
+      "candidate": "ARES",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/stanford-futuredata/ARES/main/README.md",
+      "checked_utc": "2026-11-29T21:03:27.003739+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/stanford-futuredata/ARES/main/README.md",
+      "sha256": "9c376e573bcfe7ac44c9cb3eb463c917aadefb35785ad861c1a7925c4a3fc6ae",
+      "page_title": null
+    },
+    {
+      "candidate": "VERIFY",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2025.acl-long.1587/",
+      "checked_utc": "2026-11-29T21:03:27.411297+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2025.acl-long.1587/",
+      "sha256": "e1506cae85956ebbfbd750505190cf447a7d55bb59f3f3357ab9284bfe8740dd",
+      "page_title": "FactBench: A Dynamic Benchmark for In-the-Wild Language Model Factuality Evaluation - ACL Anthology"
+    },
+    {
+      "candidate": "VERIFY",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/launchnlp/FactBench/main/README.md",
+      "checked_utc": "2026-11-29T21:03:27.431832+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/launchnlp/FactBench/main/README.md",
+      "sha256": "1dcd17e7910db320111282db953113247f7b88489e6b2e85fe8e2c5735ea6c90",
+      "page_title": null
+    },
+    {
+      "candidate": "FActScore",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2023.emnlp-main.741/",
+      "checked_utc": "2026-11-29T21:03:27.469628+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2023.emnlp-main.741/",
+      "sha256": "7a1495cdb52a0e56d66587e30965cb8dac2fe21d2f172de2826c5e68583b3c2d",
+      "page_title": "FActScore: Fine-grained Atomic Evaluation of Factual Precision in Long Form Text Generation - ACL Anthology"
+    },
+    {
+      "candidate": "FActScore",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/shmsw25/FActScore/main/README.md",
+      "checked_utc": "2026-11-29T21:03:27.502001+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/shmsw25/FActScore/main/README.md",
+      "sha256": "0def3ea1e5779551cb48301e8dc834dd7cb6e10886ae2795630554175d4ff68f",
+      "page_title": null
+    },
+    {
+      "candidate": "TrueTeacher",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2023.emnlp-main.127/",
+      "checked_utc": "2026-11-29T21:03:27.521459+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2023.emnlp-main.127/",
+      "sha256": "25ae651f59a8eebd5b6965b664ee10a579e8d2041088801c95fb623b7c37bce8",
+      "page_title": "TrueTeacher: Learning Factual Consistency Evaluation with Large Language Models - ACL Anthology"
+    },
+    {
+      "candidate": "TrueTeacher",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/google-research/google-research/master/true_teacher/README.md",
+      "checked_utc": "2026-11-29T21:03:27.537456+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/google-research/google-research/master/true_teacher/README.md",
+      "sha256": "bc85b1c853621905f4b03c63a33bbee813df06c7d83690b7781500ceec0d45a3",
+      "page_title": null
+    },
+    {
+      "candidate": "RAGAS",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2024.eacl-demo.16/",
+      "checked_utc": "2026-11-29T21:03:28.002146+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2024.eacl-demo.16/",
+      "sha256": "a698250d266aff42a1d93adc5aa7c36362ecb9597816c761b3e5d4fd68441688",
+      "page_title": "RAGAs: Automated Evaluation of Retrieval Augmented Generation - ACL Anthology"
+    },
+    {
+      "candidate": "RAGAS",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/vibrantlabsai/ragas/main/README.md",
+      "checked_utc": "2026-11-29T21:03:28.070361+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/vibrantlabsai/ragas/main/README.md",
+      "sha256": "af20b2258507b12bf930e897b63ee5bb87aac4a4696da078ea5a3c29addb6db7",
+      "page_title": null
+    },
+    {
+      "candidate": "Goyal2021",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2021.naacl-main.114/",
+      "checked_utc": "2026-11-29T21:03:28.081913+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2021.naacl-main.114/",
+      "sha256": "f128f101448feff7346f5f085af76d460f4afab936192252011db8fc3727378f",
+      "page_title": "Annotating and Modeling Fine-grained Factuality in Summarization - ACL Anthology"
+    },
+    {
+      "candidate": "Goyal2021",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/tagoyal/factuality-datasets/main/README.md",
+      "checked_utc": "2026-11-29T21:03:28.119909+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/tagoyal/factuality-datasets/main/README.md",
+      "sha256": "2af8f1d8335cd72d51e9cfca3cc2f8bfac125667cb794348603600a2eabb2501",
+      "page_title": null
+    },
+    {
+      "candidate": "EntityLevel",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2021.eacl-main.235/",
+      "checked_utc": "2026-11-29T21:03:28.222501+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2021.eacl-main.235/",
+      "sha256": "81071909ded2db8e9fd386d93a44a5ed009ed6e05367c8d47b37f8f3cefc4ae5",
+      "page_title": "Entity-level Factual Consistency of Abstractive Text Summarization - ACL Anthology"
+    },
+    {
+      "candidate": "EntityLevel",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/amazon-science/fact-check-summarization/main/README.md",
+      "checked_utc": "2026-11-29T21:03:28.241661+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/amazon-science/fact-check-summarization/main/README.md",
+      "sha256": "15c2d0025d49b7176cd34da5999e22ea592f599ef74958fc313f2e1c46b72c5e",
+      "page_title": null
+    },
+    {
+      "candidate": "SentenceBERT",
+      "kind": "publication",
+      "url": "https://aclanthology.org/D19-1410/",
+      "checked_utc": "2026-11-29T21:03:28.570273+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/D19-1410/",
+      "sha256": "c95ba0be9c8c040b233511ae20502ec10d91a93daa9d411082ea84936d15d0ba",
+      "page_title": "Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks - ACL Anthology"
+    },
+    {
+      "candidate": "SentenceBERT",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/huggingface/sentence-transformers/main/README.md",
+      "checked_utc": "2026-11-29T21:03:28.610528+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/huggingface/sentence-transformers/main/README.md",
+      "sha256": "77d3457b8233da01a844c64fc8a69e06b71fa0dd69a2e12d4c7b0bce015ee98d",
+      "page_title": null
+    },
+    {
+      "candidate": "ConflictScore",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2026.emnlp-main.2589/",
+      "checked_utc": "2026-11-29T21:03:28.624823+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2026.emnlp-main.2589/",
+      "sha256": "c79bb8ed2a7762c9cda1854ae39c6373f1cccdcb03c63b256bab8f0a986475d3",
+      "page_title": "ConflictScore: Identifying and Measuring How Language Models Handle Conflicting Evidence - ACL Anthology"
+    },
+    {
+      "candidate": "ConflictScore",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/microsoft/ConflictScore/main/README.md",
+      "checked_utc": "2026-11-29T21:03:28.722460+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/microsoft/ConflictScore/main/README.md",
+      "sha256": "156f1d6854810b30be2579e5666123d0fcb31f46a0820466ac562e3c7850aa86",
+      "page_title": null
+    },
+    {
+      "candidate": "SelfCheckGPT",
+      "kind": "publication",
+      "url": "https://aclanthology.org/2023.emnlp-main.557/",
+      "checked_utc": "2026-11-29T21:03:28.909760+00:00",
+      "status": 200,
+      "resolved_url": "https://aclanthology.org/2023.emnlp-main.557/",
+      "sha256": "4d2740bd5045aba99d9a0edb3c3a6b053743e09a8e77aa0f1f992e1d3bd3b60e",
+      "page_title": "SelfCheckGPT: Zero-Resource Black-Box Hallucination Detection for Generative Large Language Models - ACL Anthology"
+    },
+    {
+      "candidate": "SelfCheckGPT",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/potsawee/selfcheckgpt/main/README.md",
+      "checked_utc": "2026-11-29T21:03:28.923044+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/potsawee/selfcheckgpt/main/README.md",
+      "sha256": "da093e7a87e73bd45f8525098cc506031fb9b4c1902c03f78c05df0d63b86d78",
+      "page_title": null
+    },
+    {
+      "candidate": "SemanticEntropy",
+      "kind": "publication",
+      "url": "https://www.nature.com/articles/s41586-024-07421-0",
+      "checked_utc": "2026-11-29T21:03:29.143500+00:00",
+      "status": 200,
+      "resolved_url": "https://www.nature.com/articles/s41586-024-07421-0?error=cookies_not_supported&code=ff95aa13-80dd-4964-ad3c-c39541bd30e9",
+      "sha256": "bd0b6e9cc25b222eb1cc69ae9ac32bec2050097bb6ec4b5384b3f1b6394fe63e",
+      "page_title": "Detecting hallucinations in large language models using semantic entropy"
+    },
+    {
+      "candidate": "SemanticEntropy",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/jlko/semantic_uncertainty/master/README.md",
+      "checked_utc": "2026-11-29T21:03:29.242551+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/jlko/semantic_uncertainty/master/README.md",
+      "sha256": "8f241b7900c215cfeaedbba0121e2ee0f5bd00469497993e010a86505740734e",
+      "page_title": null
+    },
+    {
+      "candidate": "CitationFaithfulness",
+      "kind": "publication",
+      "url": "https://doi.org/10.1145/3731120.3744592",
+      "checked_utc": "2026-11-29T21:03:29.252298+00:00",
+      "status": "unresolved",
+      "error": "HTTPError: HTTP Error 403: Forbidden"
+    },
+    {
+      "candidate": "CitationFaithfulness",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/jwallat/RAG-attributions/main/readme.md",
+      "checked_utc": "2026-11-29T21:03:29.285540+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/jwallat/RAG-attributions/main/readme.md",
+      "sha256": "cb908f624eaf5b5f8ec966951b5f619cc9409ae77cb610032b8c6f28f4c72b7d",
+      "page_title": null
+    },
+    {
+      "candidate": "eRAG",
+      "kind": "publication",
+      "url": "https://doi.org/10.1145/3626772.3657957",
+      "checked_utc": "2026-11-29T21:03:29.411856+00:00",
+      "status": "unresolved",
+      "error": "HTTPError: HTTP Error 403: Forbidden"
+    },
+    {
+      "candidate": "eRAG",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/alirezasalemi7/eRAG/main/README.md",
+      "checked_utc": "2026-11-29T21:03:29.546631+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/alirezasalemi7/eRAG/main/README.md",
+      "sha256": "bf5f8b51e0c25de4005b635c74e18339d0c2fbd1a827cc9e64d7a93193df589c",
+      "page_title": null
+    },
+    {
+      "candidate": "QuanTemp",
+      "kind": "publication",
+      "url": "https://doi.org/10.1145/3626772.3657874",
+      "checked_utc": "2026-11-29T21:03:29.745678+00:00",
+      "status": "unresolved",
+      "error": "HTTPError: HTTP Error 403: Forbidden"
+    },
+    {
+      "candidate": "QuanTemp",
+      "kind": "readme",
+      "url": "https://raw.githubusercontent.com/factiverse/QuanTemp/main/README.md",
+      "checked_utc": "2026-11-29T21:03:29.972334+00:00",
+      "status": 200,
+      "resolved_url": "https://raw.githubusercontent.com/factiverse/QuanTemp/main/README.md",
+      "sha256": "1c3c4c57ef6045a3cd63eee9f5f76689da124741ea08445d214f4e5b73e4c1c8",
+      "page_title": null
+    }
+  ],
+  "snapshot_retention": "Public-page response hashes retained; full HTML/README copies are not distributed here."
+}

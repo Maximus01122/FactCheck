@@ -2,7 +2,7 @@
 
 Stand: 29. November 2026. Dieser Bericht beschreibt Implementierungsprüfungen, keine empirischen Qualitätswerte der großen Modelle.
 
-Die aktualisierte Testsuite umfasst **66 bestandene Tests**, lokal und auf dem Cluster. Lokal: 8,92 Sekunden; Cluster: 42,68 Sekunden (`unit-tests-cluster-66.log`). Statische Prüfung mit Ruff bestanden. Lokale Hauptumgebung: Python 3.12.9, PyTorch 2.15.0, Transformers 5.24.1 und PEFT 0.22.0; vollständige Versionsliste in `requirements-tested.txt`. Die tatsächlichen Clusterumgebungen sind separat unter `artifacts/cluster/` eingefroren.
+Die aktualisierte Testsuite umfasst **78 lokal bestandene Tests** (letzter Lauf: 10,63 Sekunden). Der zuvor geprüfte Clusterstand umfasst 66 Tests in 42,68 Sekunden (`unit-tests-cluster-66.log`); die zwölf neuen Konflikt-/Integrationsprüfungen wurden bisher lokal ausgeführt. Ein erneuter Cluster-Test und die Übertragung dieser Erweiterung sind noch ausstehend: Beim Verbindungsversuch am 29.11.2026 ließ sich der Clusterhostname nicht auflösen. Statische Prüfung mit Ruff bestanden. Lokale Hauptumgebung: Python 3.12.9, PyTorch 2.15.0, Transformers 5.24.1 und PEFT 0.22.0; vollständige Versionsliste in `requirements-tested.txt`. Die tatsächlichen Clusterumgebungen sind separat unter `artifacts/cluster/` eingefroren.
 
 - Die offizielle VitaminC-Testdatei wurde heruntergeladen und gegen ihre festgelegte SHA-256-Prüfsumme verifiziert.
 - Der neue Pilot wurde mit 1.000 realen Beispielen aufbereitet: 500 SUPPORTS, 299 REFUTES, 201 NOT ENOUGH INFO; 323 vollständige Kontrastfälle aus 256 Artikeln. Alle 1.000 Eingabepaare sind verschieden. Trainings-/Validierungsdateien und eine zusätzliche finale Testauswahl sind leer.
@@ -68,3 +68,14 @@ Berichte, zehn Eingaben, Einzelresultate, tatsächliche Prompts, Paketlisten und
 Die Pilotdatei ist unverändert: SHA-256 `5b531ae1a34b23a46cc373529da25dfec640793b6662579d63a86bbc2c977985`. Ein vollständiger 1.000er-Pilot oder großes SFT-/DPO-Training wurde nicht gestartet.
 
 Bei manueller Sichtung fällt das native Beispiel `VitaminC:5ee3949bc9e77c0008cd009b_4` auf: Der Claim nennt „more than 98 cups“, die Evidenz „99 caps“, das Originalreferenzlabel lautet SUPPORTS. Dieser Fall bleibt unverändert in der festgelegten Stichprobe. Die Beobachtung ist ein Hinweis für eine spätere Datenqualitätsprüfung; erfolgreiche technische Verarbeitung bedeutet keine Bestätigung der Richtigkeit jedes Referenzlabels.
+
+
+## Erweiterung des Piloten um Konfliktanalyse
+
+Die zwölf zusätzlichen Tests prüfen gemeinsame Roh-Supportentscheidungen, Originalklassen, unterschiedliche Nenner bei fehlenden und unklaren Werten, echte Nullscores, gemeinsam falsche Referenzentscheidungen, Artikelgruppen-Bootstrap, deterministische Sichtungsstichproben, Ablehnung von Hilfssignalen als Faktenstimmen, Eingabe-/Referenzzuordnung und Nachauswertung ohne Modellaufruf. Ein weiterer Wiederaufnahmefall unterbricht gezielt nach der gespeicherten Konfliktanalyse; abgeschlossene Judge-/Verifier-Ergebnisse werden beim Fortsetzen nicht erneut berechnet. Die ursprüngliche Zahl von zwei Judge-Läufen und die Eingabe-Allowlist bleiben geprüft.
+
+Die neue Offline-Auswertung wurde auf alle zehn vorhandenen echten Entwicklungsfälle angewandt. Die Originalsignale und tatsächlich verwendeten Prompts wurden gegen die gespeicherten Belege geprüft. Ergebnis MiniCheck/AlignScore: **4/10** gegensätzliche Supportentscheidungen bei Schwelle 0,5; **3/9** nach Ausschluss der geschlossenen Unsicherheitszone 0,45–0,55. Ein Grenzfall wird somit getrennt ausgewiesen. Die unvollständige JE-Antwort bleibt ein Fehler. Ergebnisse unter `artifacts/readiness_cluster/conflict_analysis/`. Diese erneute Analyse hat keine Modelle ausgeführt und den 1.000er-Piloten nicht gestartet.
+
+Die Schwellen und Unsicherheitszonen sind explorative feste Konventionen, nicht aus dem Pilottest optimierte oder kalibrierte Konfidenzen. Der zehnteilige Prüfdatensatz ist klein und klassenstratifiziert. Seine Konfliktrate wird nicht auf VitaminC oder andere Benchmarks verallgemeinert; manuell bestätigte Verifier-Korrektheit wurde damit nicht neu erhoben.
+
+Der Recherche-/Entscheidungsstand steht direkt in der README: begründete Kriterien, 34 dokumentierte Kandidaten plus SAFE aus der Protokollsichtung, größere Entscheidungsmatrix, Datensatzvergleich und Literaturregister. Quellenprotokolle unter `docs/literature/` trennen den historischen Leseumfang, die neue Prüfung von 68 Metadaten-/README-URLs und die sechs technisch getesteten Komponenten. Drei Verlagsabrufe blieben gesperrt. RefChecker ist inzwischen mit der EMNLP-2024-Publikation belegt; die ältere offene Peer-Review-Notiz wurde korrigiert.
