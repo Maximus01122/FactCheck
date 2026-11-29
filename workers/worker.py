@@ -32,20 +32,24 @@ class Backend:
         self.spec = payload["spec"]
         self.options = self.spec["options"]
         self.root = Path(payload["project_root"])
-        repo = self.root / self.options["repository_path"]
-        actual = subprocess.check_output(
-            ["git", "-c", "safe.directory=" + str(repo), "-C", str(repo), "rev-parse", "HEAD"],
-            text=True,
-        ).strip()
-        if actual != self.options["repository_commit"]:
-            raise ValueError("Worker repository is not at the configured immutable commit")
+        repo = None
+        actual = None
+        if self.options.get("repository_path"):
+            repo = self.root / self.options["repository_path"]
+            actual = subprocess.check_output(
+                ["git", "-c", "safe.directory=" + str(repo), "-C", str(repo), "rev-parse", "HEAD"],
+                text=True,
+            ).strip()
+            if actual != self.options["repository_commit"]:
+                raise ValueError("Worker repository is not at the configured immutable commit")
         self.identity = {
             "repository_commit": actual,
-            "source_files": tree_hash(repo),
+            "source_files": tree_hash(repo) if repo else {},
             "python": sys.version,
             "packages": {d.metadata["Name"]: d.version for d in importlib.metadata.distributions()},
         }
-        sys.path.insert(0, str(repo / "src" if self.spec["backend"] == "alignscore" else repo))
+        if repo:
+            sys.path.insert(0, str(repo / "src" if self.spec["backend"] == "alignscore" else repo))
         import numpy as np
         import torch
 
@@ -55,7 +59,15 @@ class Backend:
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(payload["seed"])
         self.model = None
-        if self.spec["backend"] == "alignscore":
+        if self.spec["backend"] == "entities":
+            import spacy
+            from huggingface_hub import snapshot_download
+
+            ms = self.spec["models"]["model"]
+            folder = snapshot_download(ms["id"], revision=ms["revision"], ignore_patterns=["*.whl", "*.md"])
+            self.model = spacy.load(folder, disable=["parser", "lemmatizer", "attribute_ruler"])
+            self.identity["weights"] = {"model_revision": ms["revision"], "files": tree_hash(Path(folder))}
+        elif self.spec["backend"] == "alignscore":
             from huggingface_hub import hf_hub_download, snapshot_download
 
             ms = self.spec["models"]["model"]
@@ -85,6 +97,11 @@ class Backend:
     def score(self, request):
         import torch
 
+        if self.spec["backend"] == "entities":
+            return [
+                {"text": e.text, "label": e.label_, "start": e.start_char, "end": e.end_char}
+                for e in self.model(request["text"]).ents
+            ]
         if self.spec["backend"] == "alignscore":
             if self.model is None:
                 from alignscore.model import BERTAlignModel

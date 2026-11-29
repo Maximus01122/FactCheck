@@ -132,16 +132,18 @@ class Entities:
     def __init__(self, spec, config):
         self.spec = spec
         self.nlp = None
+        self.worker = None
+        if spec.options.get("command"):
+            from .external import Worker
+
+            self.worker = Worker(spec, config)
+            self.identity = self.worker.identity
 
     def score(self, example, name):
-        if self.nlp is None:
-            import spacy
-            from huggingface_hub import snapshot_download
-
-            ms = self.spec.models["model"]
-            root = snapshot_download(ms.id, revision=ms.revision, ignore_patterns=["*.whl", "*.md"])
-            self.nlp = spacy.load(root, disable=["parser", "lemmatizer", "attribute_ruler"])
-        entities = list(self.nlp(example.claim).ents)
+        if self.worker is not None:
+            entities = self.worker.request({"op": "score", "text": example.claim})
+        else:
+            entities = self.local_entities(example.claim)
         if not entities:
             return Signal(
                 name=name, status="missing", semantics=self.semantics, reason="No named entities found"
@@ -149,21 +151,21 @@ class Entities:
         units = []
         seen = set()
         for ent in entities:
-            key = (ent.text.casefold(), ent.label_)
+            key = (ent["text"].casefold(), ent["label"])
             if key in seen:
                 continue
             seen.add(key)
-            pat = re.compile(r"(?<!\w)" + re.escape(ent.text) + r"(?!\w)", re.I)
+            pat = re.compile(r"(?<!\w)" + re.escape(ent["text"]) + r"(?!\w)", re.I)
             matched = [e.id for e in example.evidence if pat.search(e.text)]
             units.append(
                 UnitSignal(
                     id=f"entity_{len(units)}",
-                    text=ent.text,
+                    text=ent["text"],
                     kind="entity",
                     score=float(bool(matched)),
                     label="present" if matched else "absent",
                     evidence_ids=matched,
-                    details={"entity_type": ent.label_, "start": ent.start_char, "end": ent.end_char},
+                    details={"entity_type": ent["label"], "start": ent["start"], "end": ent["end"]},
                 )
             )
         fraction = sum(u.score for u in units) / len(units)
@@ -176,7 +178,22 @@ class Entities:
             semantics=self.semantics,
         )
 
+    def local_entities(self, text):
+        if self.nlp is None:
+            import spacy
+            from huggingface_hub import snapshot_download
+
+            ms = self.spec.models["model"]
+            root = snapshot_download(ms.id, revision=ms.revision, ignore_patterns=["*.whl", "*.md"])
+            self.nlp = spacy.load(root, disable=["parser", "lemmatizer", "attribute_ruler"])
+        return [
+            {"text": e.text, "label": e.label_, "start": e.start_char, "end": e.end_char}
+            for e in self.nlp(text).ents
+        ]
+
     def close(self):
+        if self.worker is not None:
+            self.worker.close()
         self.nlp = None
         release_memory()
 

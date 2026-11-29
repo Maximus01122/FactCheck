@@ -19,7 +19,7 @@ def preflight_workers(config, names):
     missing = []
     for name in names:
         spec = config.verifiers[name]
-        if spec.backend not in {"alignscore", "qafacteval"}:
+        if spec.backend not in {"alignscore", "qafacteval"} and not spec.options.get("command"):
             continue
         command = spec.options.get("command", [])
         if not command:

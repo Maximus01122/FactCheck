@@ -2,7 +2,7 @@
 
 Der Code wird mit Git übertragen. Modelle, virtuelle Umgebungen, Rohdaten, Cache und Ergebnisse werden nicht eingecheckt. Der Git-Checkout und alle großen Dateien sollen unter `/nfs/data8/fuchs/FactCheck` liegen. Zugangsdaten gehören weder in Git noch in Skripte oder Slurm-Logs.
 
-`configs/cluster.yaml` erbt alle wissenschaftlichen Festlegungen des Piloten. Qwen, MiniCheck, AlignScore, RefChecker und MiniLM verwenden CUDA. Der unveränderte große RefChecker-Extractor wird nicht quantisiert. Der alte QAFactEval-Stack läuft zunächst auf CPU in einer getrennten Container-Umgebung. Die Verfügbarkeit der Cluster-Containerlaufzeit muss vor der Freigabe geprüft werden.
+`configs/cluster.yaml` erbt alle wissenschaftlichen Festlegungen des Piloten. Qwen, MiniCheck, AlignScore, RefChecker und MiniLM verwenden CUDA. Der unveränderte große RefChecker-Extractor wird nicht quantisiert. Der alte QAFactEval-Stack läuft auf CPU in einer eigenen Python-3.8-Umgebung. Der spaCy-3.7-Checkpoint für Entity-Erkennung läuft in der passenden AlignScore-Umgebung statt im modernen Judge-Prozess.
 
 ## Git
 
@@ -34,13 +34,13 @@ sbatch --output=models-%j.log scripts/cluster_setup.sh models --keys similarity.
 
 Weitere Schlüssel: `judge`, `minicheck.model`, `alignscore.model`, `alignscore.backbone`, `refchecker.extractor`, `refchecker.checker`, `entities.model`. Download-Schritte bei einem Zeitlimit wiederholen; vorhandene vollständige Hugging-Face-Dateien werden wiederverwendet. `scripts/download_models.py` lädt nur benötigte Formate herunter und schreibt Prüfsummenbelege nach `artifacts/model_receipts/`.
 
-Python 3.12 wird für die Hauptumgebung vorausgesetzt. Für AlignScore wird Python 3.10 oder 3.11 benötigt; der Pfad kann mit `FACTCHECK_LEGACY_PYTHON` vorgegeben werden. Die tatsächlich auf dem Cluster installierten Pakete werden nach `artifacts/cluster/` eingefroren und in jedem Experimentlauf erneut protokolliert. GPU-Treiber und konkrete PyTorch-Unterstützung müssen im Probe-/Installationsauftrag geprüft werden.
+Hauptumgebung: Python 3.12; AlignScore/Entities: Python 3.10; QAFactEval: Python 3.8. Fehlende vollständige Python-Runtimes werden mit einer projektlokalen Kopie von Micromamba unter `.runtimes/` eingerichtet, anschließend entstehen echte `venv`-Umgebungen. Die vom Cluster bereitgestellte Micromamba-Datei liegt zunächst nur auf dem Login-Knoten und muss als reine Dateikopie nach `.runtimes/bin/micromamba` übernommen werden; ausgeführt wird sie ausschließlich im Slurm-Auftrag. Keine Systeminstallation, kein `sudo`. Die tatsächlich installierten Pakete werden nach `artifacts/cluster/` eingefroren und in jedem Experimentlauf erneut protokolliert.
 
 ## QAFactEval
 
 `scripts/setup_workers.py qafacteval --models` lädt standardmäßig nur die benötigten Originalartefakte: Fragengenerator, QA-Modell und LERC-QUIP. Die zwei alten LERC-Archive sind bei `use_lerc=False` ungenutzt und werden nicht benötigt. Optional: `--include-lerc`. Heruntergeladene Generierungsarchive werden im selben Dateisystem verlinkt statt doppelt kopiert.
 
-Der Docker-Aufbau steht in `workers/Dockerfile.qafacteval`. Für den Cluster wird eine Apptainer-SIF-Datei unter `artifacts/containers/qafacteval.sif` erwartet; Docker wird auf dem Cluster nicht vorausgesetzt. Ein lokal gebautes Docker-Image kann ohne Registry-Publikation als Archiv exportiert und auf einem System mit Apptainer in SIF umgewandelt werden. Dies ist erst nach erfolgreichem Containerbau und Prüfung der Cluster-Laufzeit als einsatzbereit zu markieren. Es werden keine Administrationsrechte verwendet.
+`scripts/cluster_setup.sh qafacteval` erstellt `.venvs/qafacteval` mit dem ursprünglichen AllenNLP-/Transformers-Stack und einer CPU-Ausgabe von PyTorch 1.6. Die Hauptumgebung wird dadurch nicht verändert. `configs/cluster.yaml` startet diesen nativen Worker. Der Docker-Aufbau in `workers/Dockerfile.qafacteval` bleibt eine alternative lokale Ausführung; Docker und Apptainer werden auf dem Cluster nicht benötigt.
 
 ## Reale Funktionsprüfungen
 

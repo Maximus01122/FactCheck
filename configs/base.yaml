@@ -93,6 +93,11 @@ verifiers:
         sha256: 41c28a5762e76a2a60e10ddddb3d91537b46eb9a53213148819bc5a6ce084e07
   entities:
     backend: entities
+    options:
+      # The pinned HF model is spaCy 3.7; isolate it from the modern judge environment.
+      command:
+      - .venvs/alignscore/bin/python
+      - workers/worker.py
     models:
       model:
         id: spacy/en_core_web_lg

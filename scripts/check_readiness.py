@@ -17,9 +17,10 @@ from pathlib import Path
 from factcheck.config import load_config
 from factcheck.data import load_examples, vitaminc_example
 from factcheck.io import digest, file_hash, read_jsonl, write_json, write_jsonl
-from factcheck.prompts import prompt_messages
+from factcheck.prompts import parse_judgment, prompt_messages
+from factcheck.models import HFJudge
 from factcheck.resources import download, resolve_models
-from factcheck.runtime import code_identity, environment
+from factcheck.runtime import code_identity, environment, seed_all
 from factcheck.schema import Example, LABELS, Signal, Split
 from factcheck.verifiers.base import score_examples, signal_identity
 
@@ -89,6 +90,7 @@ def main():
     p = argparse.ArgumentParser(__doc__)
     p.add_argument("--config", default="configs/pilot.yaml")
     p.add_argument("--verifier")
+    p.add_argument("--judge", choices=["J0", "JE"])
     p.add_argument("--prepare", action="store_true")
     p.add_argument("--assemble", action="store_true")
     args = p.parse_args()
@@ -98,6 +100,54 @@ def main():
     examples = sample(config, root)
     if args.prepare:
         print(f"Prepared {len(examples)} real validation examples outside pilot pages", flush=True)
+        return
+    if args.judge:
+        rows = []
+        names = config.conditions[args.judge]
+        signals = {e.id: {} for e in examples}
+        for name in names:
+            for row in read_jsonl(root / f"{name}.signals.jsonl"):
+                signals[row["example_id"]][name] = Signal.model_validate(row["signal"])
+        if any(set(signals[e.id]) != set(names) for e in examples):
+            raise ValueError("Incomplete signals for judge check")
+        seed_all(config.seed, config.deterministic_algorithms)
+        judge = HFJudge(config.judge)
+        try:
+            for e in examples:
+                messages = prompt_messages(
+                    config.path(config.prompt).read_text(),
+                    e,
+                    signals[e.id],
+                    config.prompt_signal_scales,
+                    config.prompt_score_normalization,
+                )
+                raw = judge.generate(messages)
+                row = {"example_id": e.id, "condition": args.judge, "messages": messages, "raw": raw}
+                try:
+                    parsed = parse_judgment(raw["text"], {x.id for x in e.evidence})
+                    row.update(schema_valid=not raw.get("truncated", False), parsed=parsed.model_dump())
+                except (ValueError, TypeError) as exc:
+                    row.update(schema_valid=False, error=str(exc))
+                rows.append(row)
+                write_jsonl(root / f"judge_{args.judge}.jsonl", rows)
+                print(
+                    f"Judge {args.judge}: {len(rows)}/{len(examples)}, schema_valid={row['schema_valid']}",
+                    flush=True,
+                )
+        finally:
+            judge.close()
+        report = {
+            "condition": args.judge,
+            "examples": len(rows),
+            "valid_outputs": sum(r["schema_valid"] for r in rows),
+            "sample_sha256": file_hash(root / "examples.jsonl"),
+            "code": code_identity(Path(config.project_root)),
+            "environment": environment(),
+        }
+        report["status"] = "passed" if report["valid_outputs"] == len(examples) else "failed"
+        write_json(root / f"judge_{args.judge}.report.json", report)
+        if report["status"] != "passed":
+            raise SystemExit(1)
         return
     if args.assemble:
         names = config.conditions[config.evaluation["pilot_ensemble"]]
@@ -152,7 +202,7 @@ def main():
         print("All verifier checks and compact prompt projection passed", flush=True)
         return
     if args.verifier not in config.verifiers:
-        p.error("Specify --prepare, --assemble or --verifier NAME")
+        p.error("Specify --prepare, --assemble, --judge CONDITION or --verifier NAME")
     name = args.verifier
     started = time.monotonic()
     report = {

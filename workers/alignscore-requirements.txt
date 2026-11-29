@@ -1,4 +1,5 @@
 # Original architecture runs in isolation from Qwen/Transformers 5.
+setuptools==80.9.0
 torch==2.2.2
 transformers==4.38.2
 pytorch-lightning==1.9.5
