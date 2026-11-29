@@ -2,7 +2,7 @@
 
 Stand: 29. November 2026. Dieser Bericht beschreibt Implementierungsprüfungen, keine empirischen Qualitätswerte der großen Modelle.
 
-Die aktualisierte Testsuite umfasst 55 bestandene Tests. Statische Prüfung mit Ruff bestanden. Hauptumgebung: Python 3.12.9, PyTorch 2.15.0, Transformers 5.24.1 und PEFT 0.22.0; vollständige Versionsliste in `requirements-tested.txt`.
+Die aktualisierte Testsuite umfasst **66 bestandene Tests**, lokal und auf dem Cluster. Lokal: 8,92 Sekunden; Cluster: 42,68 Sekunden (`unit-tests-cluster-66.log`). Statische Prüfung mit Ruff bestanden. Lokale Hauptumgebung: Python 3.12.9, PyTorch 2.15.0, Transformers 5.24.1 und PEFT 0.22.0; vollständige Versionsliste in `requirements-tested.txt`. Die tatsächlichen Clusterumgebungen sind separat unter `artifacts/cluster/` eingefroren.
 
 - Die offizielle VitaminC-Testdatei wurde heruntergeladen und gegen ihre festgelegte SHA-256-Prüfsumme verifiziert.
 - Der neue Pilot wurde mit 1.000 realen Beispielen aufbereitet: 500 SUPPORTS, 299 REFUTES, 201 NOT ENOUGH INFO; 323 vollständige Kontrastfälle aus 256 Artikeln. Alle 1.000 Eingabepaare sind verschieden. Trainings-/Validierungsdateien und eine zusätzliche finale Testauswahl sind leer.
@@ -13,6 +13,58 @@ Die aktualisierte Testsuite umfasst 55 bestandene Tests. Statische Prüfung mit 
 - Gruppenstichprobe, Originalsplit-/Revisionstypfilter, Prüfsummen, Cache-Invalidierung und Schutz gegen Training auf Pilot-Testdaten werden geprüft.
 - Die vorhandenen lokalen Modelltests führen weiterhin echtes SFT/DPO und deren Checkpoint-Wiederaufnahme mit sehr kleinen Zufallsmodellen aus. Zusätzlich wird die reale Qwen3.5-Architektur mit kleinem nativen Tokenizer und einem SFT-Schritt geprüft. Diese technischen Tests verwenden keine Pilotbeispiele zum Training.
 
-Nicht ausgeführt: die beiden vollständigen wissenschaftlichen 1.000-Beispiele-Läufe mit dem großen Qwen3.5-4B-Checkpoint und sämtlichen Original-Verifiergewichten. Insbesondere benötigen AlignScore und QAFactEval weiterhin die dokumentierten separaten Umgebungen. Es werden keine Ergebnisse dieser großen Modelle aus den synthetischen Tests abgeleitet.
+Nicht ausgeführt: die beiden vollständigen wissenschaftlichen 1.000-Beispiele-Läufe. Die dokumentierten getrennten Umgebungen für AlignScore, Entity-Erkennung und QAFactEval sind auf dem Cluster installiert. Echte Funktionsprüfungen sind separat von den synthetischen Softwaretests dokumentiert. Aus zehn Fällen werden keine wissenschaftlichen Leistungswerte abgeleitet.
 
 Die feste QAFactEval-Promptnormalisierung wird an Nullwerten, fehlenden Werten, Zwischenwerten und beiden Bereichsüberschreitungen geprüft. Ein Evaluationstest kontrolliert gleichzeitig den normierten Judge-Eingang, den unveränderten Rohscore in der Ergebnisdatei und die gespeicherten Transformationsmetadaten. Die Ausreißerstatistik nennt ihren Nenner; reine Promptnormalisierung invalidiert den Verifier-Cache nicht. Diese Prüfungen verwenden synthetische Werte und enthalten keine empirische QAFactEval-Scoreverteilung.
+
+Weitere Regressionstests prüfen den Rollback einer unterbrochenen SQLite-Transaktion, die Isolation der Worker vom temporär bereitgestellten modernen Transformers-Paket, den exakten Abgleich alter AlignScore-Positionspuffer und das Laden des unveränderten QAFactEval-Generierungsarchivs über die AllenNLP-1.1-Archivschnittstelle. Fehlende oder zusätzliche gelernte AlignScore-Parameter werden weiterhin abgewiesen.
+
+## Clusterumgebungen und Gewichte
+
+Arbeitsverzeichnis: `/nfs/data8/fuchs/FactCheck`, Git-Branch `setup/cluster-readiness`. Übertragung per Git-Bundle; keine privaten GitHub-Zugangsdaten auf dem Cluster hinterlegt.
+
+| Umgebung | Python | Wesentliche Pakete | Verwendung |
+|---|---|---|---|
+| `.venv` | 3.12.16 | PyTorch 2.15.0+cu132, Transformers 5.24.1, PEFT 0.22.0 | Judge, MiniCheck, RefChecker, MiniLM |
+| `.venvs/alignscore` | 3.10.22 | PyTorch 2.2.2+cu121, Transformers 4.38.2, spaCy 3.7.5 | AlignScore und Entity-Erkennung |
+| `.venvs/qafacteval` | 3.8.20 | PyTorch 1.6.0+cpu, Transformers 3.0.2, AllenNLP 1.1.0, QAEval 0.1.0 | Original-QAFactEval auf CPU |
+
+Alle benötigten Dateien der neun konfigurierten Hugging-Face-Ressourcen sind geladen und mit festen Revisionen und SHA-256-Prüfsummen unter `artifacts/model_receipts/` belegt. Beim AlignScore-Basischeckpoint werden ausschließlich Konfiguration und Tokenizer benötigt; die gelernten Parameter stehen bereits im AlignScore-Checkpoint. Die drei benötigten QAFactEval-Originalartefakte sind durch `artifacts/qafacteval_models/receipt.json` belegt. Der RefChecker-Extractor ist unquantisiert. Die ungenutzten alten LERC-Archive werden nicht benötigt (`use_lerc=False`, LERC-QUIP aktiv).
+
+CUDA wurde durch eine echte Tensoroperation auf einer RTX A6000 mit 48 GB GPU-Speicher geprüft. Qwen verwendet korrekte PyTorch-Referenzkernel; die optionalen Beschleunigungspakete `causal_conv1d` und `flash-linear-attention` fehlen. Die Einrichtung belegt daher Funktionsfähigkeit, keine optimierten Laufzeiten.
+
+## Reale Integrationstestdaten
+
+Alle Komponenten erhalten dieselben **zehn englischen Claim–Source-Paare aus dem offiziellen VitaminC-Entwicklungssplit**, ausschließlich reale Revisionen. Feste Datenrevision `be6febb761b0b2807687e61e0b5282e459df2fa0`, Seed 20261129, zehn verschiedene Wikipedia-Artikel, vier SUPPORTS, drei REFUTES und drei NOT ENOUGH INFO. Wikipedia-Artikel und identische Claim–Source-Eingaben aus dem 1.000er-Piloten sind ausgeschlossen. Goldlabels sind in den Prüfdateien gespeichert, gelangen jedoch nicht in den Judge-Prompt.
+
+Stichproben-SHA-256: `98f796e77935f968cf67e3332c027fac849e59b3553d76be20084cada33674e6`. IDs und Herkunft stehen in `artifacts/readiness/sample_manifest.json`; Claim, Source und Originalreferenz in `examples.jsonl`. Die 1.000 Pilotfälle wurden durch die technische Prüfung nicht verwendet oder verändert.
+
+## Ergebnisse mit echten Modellgewichten
+
+Gesamtprüfung im Slurm-Auftrag `1092004` auf `worker-6`, Code-Commit `09a3aa3`. Alle Komponenten verwenden dieselbe oben festgelegte Stichprobe.
+
+| Komponente | Erfolgreiche Ergebnisse | Fehlende Scores | Technische Fehler |
+|---|---:|---:|---:|
+| MiniCheck | 10/10 | 0 | 0 |
+| AlignScore | 10/10 | 0 | 0 |
+| QAFactEval | 10/10 | 0 | 0 |
+| RefChecker | 10/10 | 0 | 0 |
+| Entity-Präsenz | 10/10 | 0 | 0 |
+| Semantische Ähnlichkeit | 10/10 | 0 | 0 |
+
+QAFactEval benötigte auf CPU 506,6 Sekunden für diese Prüfung einschließlich Modellinitialisierung. Native Nullscores wurden als echte 0 gespeichert; für den Prompt bleibt die feste Transformation `clip(raw/5, 0, 1)` aktiv. Erfolgreiche frühere Berechnungen werden nur bei identischer Eingabe-, Code-, Umgebungs- und Modell-Signatur wiederverwendet; die Gesamtlaufzeiten der einzelnen Prüfschritte sind deshalb kein reiner Inferenzbenchmark.
+
+Die kompakte Prompt-Projektion ist für alle zehn Beispiele geprüft: Claim, Source und sechs Einträge mit ausschließlich `score` und `scale`. Keine Goldlabels, Verfahrenserklärungen oder Zwischenrechnungen im Judge-Prompt. Die Rohsignale bleiben vollständig auf der Festplatte erhalten.
+
+| Judge-Bedingung | Generierte Antworten | Strikt gültiges JSON einschließlich Schema |
+|---|---:|---:|
+| J0: Claim + Source | 10/10 | 10/10 |
+| JE: Claim + Source + sechs Scores | 10/10 | 9/10 |
+
+In JE erreicht `VitaminC:5ee3932cc9e77c0008ccb39f_4` das unverändert konfigurierte Limit von 384 Ausgabetokens. Die lange Erklärung endet mitten in einer JSON-Zeichenkette (`truncated=true`). Die Rohantwort und der Parserfehler sind in `judge_JE.jsonl` erhalten; der Fall wird weder repariert noch ausgeschlossen. Die Formatprüfung des Judges mit Ensemble ist somit **nicht vollständig bestanden**. Das ist ein beobachtetes Modellergebnis bei den aktuellen Einstellungen; alle sechs Verifier-Prüfungen sind bestanden. Das strenge Gesamtskript endet wegen dieses Formatfehlers mit Exitcode 1. Der Pilot erfasst solche Fehler ausdrücklich in seinen Format- und Klassifikationsmetriken.
+
+Berichte, zehn Eingaben, Einzelresultate, tatsächliche Prompts, Paketlisten und Downloadbelege wurden als kleine Dateien nach `artifacts/readiness_cluster/` im lokalen Projekt kopiert. Modellgewichte und Umgebungen liegen weiterhin auf dem Cluster. `readiness_summary.json` fasst die technische Bereitschaft und den getrennt ausgewiesenen Judge-Formatfehler zusammen.
+
+Die Pilotdatei ist unverändert: SHA-256 `5b531ae1a34b23a46cc373529da25dfec640793b6662579d63a86bbc2c977985`. Ein vollständiger 1.000er-Pilot oder großes SFT-/DPO-Training wurde nicht gestartet.
+
+Bei manueller Sichtung fällt das native Beispiel `VitaminC:5ee3949bc9e77c0008cd009b_4` auf: Der Claim nennt „more than 98 cups“, die Evidenz „99 caps“, das Originalreferenzlabel lautet SUPPORTS. Dieser Fall bleibt unverändert in der festgelegten Stichprobe. Die Beobachtung ist ein Hinweis für eine spätere Datenqualitätsprüfung; erfolgreiche technische Verarbeitung bedeutet keine Bestätigung der Richtigkeit jedes Referenzlabels.

@@ -32,6 +32,8 @@ Der Systemprompt, Modellcheckpoint und die Generierungseinstellungen bleiben ide
 
 ## Start
 
+Auf dem LMU-Cluster liegt der Git-Checkout unter `/nfs/data8/fuchs/FactCheck`. Dort ist `configs/cluster.yaml` mit getrennten Umgebungen für moderne Modelle und Legacy-Worker vorgesehen. Rechenarbeit erfolgt ausschließlich über Slurm. Einrichtung, echte Tests mit zehn getrennten VitaminC-Entwicklungsbeispielen und Pilotstart sind in [docs/cluster.md](docs/cluster.md) beschrieben; aktuelle Prüfergebnisse stehen in [docs/validation.md](docs/validation.md).
+
 Im Projekt ist eine Python-3.12-Umgebung unter `.venv` eingerichtet. Für eine Neuinstallation:
 
 ```bash
@@ -100,7 +102,7 @@ python3.11 -m venv .venvs/alignscore
 .venvs/alignscore/bin/python -m pip install -r workers/alignscore-requirements.txt
 ```
 
-**QAFactEval-Umgebung:** Der alte AllenNLP/Torch-Stack läuft separat in Docker. Die ursprünglichen Modell-Downloadadressen werden verwendet und die erhaltenen Dateien mit Prüfsummen protokolliert:
+**QAFactEval-Umgebung:** Auf dem Cluster läuft der alte AllenNLP/Torch-Stack nativ in `.venvs/qafacteval` unter Python 3.8. Für die lokale Ausführung steht alternativ Docker bereit. Die ursprünglichen Modellartefakte werden geladen und mit Prüfsummen protokolliert; der benötigte BART-Basischeckpoint kommt aus einer festgelegten Hugging-Face-Revision:
 
 ```bash
 python -m pip install -e '.[workers]'
@@ -108,7 +110,7 @@ python scripts/setup_workers.py qafacteval --models
 docker build --platform linux/amd64 -f workers/Dockerfile.qafacteval -t factcheck-qafacteval:legacy .
 ```
 
-Auf Apple Silicon wird dieser alte Linux/amd64-Container emuliert. Alle Umgebungen vor dem realen Piloten fertig installieren, damit sich die protokollierten Paketversionen zwischen den Bedingungen nicht ändern. Die Legacy-Worker wurden bisher nicht vollständig mit ihren großen Originalgewichten ausgeführt.
+Auf Apple Silicon wird dieser alte Linux/amd64-Container emuliert. Alle Umgebungen vor dem realen Piloten fertig installieren, damit sich die protokollierten Paketversionen zwischen den Bedingungen nicht ändern. Der tatsächliche Stand der Prüfungen mit Originalgewichten ist in [docs/validation.md](docs/validation.md) dokumentiert.
 
 ## JSON und Evaluation
 
