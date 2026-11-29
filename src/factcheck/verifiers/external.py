@@ -33,7 +33,9 @@ class Worker:
                 {
                     "op": "init",
                     "spec": spec.model_dump(mode="json"),
-                    "project_root": spec.options.get("worker_project_root", config.project_root),
+                    "project_root": spec.options.get("worker_project_root", config.project_root).replace(
+                        "${FACTCHECK_PROJECT_ROOT}", config.project_root
+                    ),
                     "seed": config.seed,
                 }
             )

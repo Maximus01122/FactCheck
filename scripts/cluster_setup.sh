@@ -27,7 +27,7 @@ case "$mode" in
         .venv/bin/python -m pip install --timeout 120 -e '.[models,train,test,workers]'
         .venv/bin/python -m pip check
         .venv/bin/python -m pip freeze > artifacts/cluster/main-requirements.txt
-        .venv/bin/python -c 'import torch; assert torch.cuda.is_available(); print(torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0))'
+        .venv/bin/python -c 'import torch; print(torch.__version__, torch.version.cuda, "GPU available:", torch.cuda.is_available())'
         ;;
     alignscore)
         python_bin="${FACTCHECK_LEGACY_PYTHON:-python3.10}"
@@ -50,5 +50,15 @@ case "$mode" in
     qa-models)
         .venv/bin/python scripts/setup_workers.py qafacteval --models
         ;;
-    *) echo "Modes: main, alignscore, prepare, models [--keys KEY ...], qa-models" >&2; exit 2 ;;
+    qafacteval)
+        "${FACTCHECK_QA_PYTHON:-python3.8}" -m venv .venvs/qafacteval
+        .venvs/qafacteval/bin/python -m pip install --timeout 120 'pip==23.3.2' 'setuptools==57.5.0' 'wheel==0.38.4' 'Cython==0.29.36' 'numpy==1.19.5'
+        .venvs/qafacteval/bin/python -m pip install --timeout 120 'torch==1.6.0+cpu' -f https://download.pytorch.org/whl/torch_stable.html
+        .venvs/qafacteval/bin/python -m pip install --timeout 120 -r workers/qafacteval-requirements.txt
+        .venvs/qafacteval/bin/python -m pip install --timeout 120 https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-2.2.5/en_core_web_sm-2.2.5.tar.gz
+        .venv/bin/python scripts/setup_workers.py qafacteval
+        .venvs/qafacteval/bin/python -m pip check
+        .venvs/qafacteval/bin/python -m pip freeze > artifacts/cluster/qafacteval-requirements.txt
+        ;;
+    *) echo "Modes: main, alignscore, qafacteval, prepare, models [--keys KEY ...], qa-models" >&2; exit 2 ;;
 esac

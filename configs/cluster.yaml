@@ -26,17 +26,9 @@ verifiers:
         device: cuda
   qafacteval:
     options:
-      # Legacy QAFactEval remains on CPU in its own image; no obsolete CUDA requirement.
+      # The cluster provides Python 3.8, allowing a native isolated CPU worker.
       command:
-        - apptainer
-        - exec
-        - --cleanenv
-        - --bind
-        - ${FACTCHECK_PROJECT_ROOT}:/project
-        - --pwd
-        - /project
-        - artifacts/containers/qafacteval.sif
-        - python
+        - .venvs/qafacteval/bin/python
         - workers/worker.py
       cuda_device: -1
-      container_image_path: artifacts/containers/qafacteval.sif
+      worker_project_root: ${FACTCHECK_PROJECT_ROOT}
