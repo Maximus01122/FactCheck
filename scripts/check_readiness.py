@@ -28,18 +28,23 @@ from factcheck.verifiers.base import score_examples, signal_identity
 def sample(config, root):
     target = root / "examples.jsonl"
     manifest_path = root / "sample_manifest.json"
+    source_lock = json.loads(config.path("data/readiness_source.lock.json").read_text())
+    pilot = load_examples(config, "pilot_evaluation")
+    pilot_groups = {e.group_id for e in pilot}
+    pilot_inputs = {digest(e.judge_input()) for e in pilot}
     if target.exists():
         manifest = json.loads(manifest_path.read_text())
         if file_hash(target) != manifest["examples_sha256"]:
             raise ValueError("Readiness sample has changed")
-        return [Example.model_validate(x) for x in read_jsonl(target)]
-    source_lock = json.loads(config.path("data/readiness_source.lock.json").read_text())
+        selected = [Example.model_validate(x) for x in read_jsonl(target)]
+        if manifest["source_sha256"] != source_lock["sha256"]:
+            raise ValueError("Readiness source revision changed")
+        if any(e.group_id in pilot_groups or digest(e.judge_input()) in pilot_inputs for e in selected):
+            raise ValueError("Readiness examples overlap current pilot")
+        return selected
     url = source_lock["url"]
     raw = root / "dev.jsonl"
     download(url, raw, source_lock["sha256"])
-    pilot = load_examples(config, "pilot_evaluation")
-    pilot_groups = {e.group_id for e in pilot}
-    pilot_inputs = {digest(e.judge_input()) for e in pilot}
     candidates = [
         vitaminc_example(row, original_split="dev").model_copy(update={"split": Split.DEVELOPMENT})
         for row in read_jsonl(raw)
@@ -158,6 +163,8 @@ def main():
             summaries[name] = json.loads((root / f"{name}.report.json").read_text())
             if summaries[name]["status"] != "passed":
                 raise ValueError(f"{name} is not ready")
+            if summaries[name]["sample_sha256"] != file_hash(root / "examples.jsonl"):
+                raise ValueError(f"{name}: report belongs to another sample")
             identity = summaries[name]["identity"]
             if digest(signal_identity(config, lock, name, identity.get("worker"))) != digest(identity):
                 raise ValueError(f"{name}: stale check after configuration/code/environment change")

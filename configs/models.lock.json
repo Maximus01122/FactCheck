@@ -38,5 +38,10 @@
     "id": "spacy/en_core_web_lg",
     "requested_revision": "557bf758b8b070251eef3a62dd5442e72e72e2ce",
     "revision": "557bf758b8b070251eef3a62dd5442e72e72e2ce"
+  },
+  "qafacteval.backbone": {
+    "id": "facebook/bart-large",
+    "requested_revision": "cb48c1365bd826bd521f650dc2e0940aee54720c",
+    "revision": "cb48c1365bd826bd521f650dc2e0940aee54720c"
   }
 }

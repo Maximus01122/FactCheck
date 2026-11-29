@@ -92,6 +92,22 @@ class Backend:
                 if not path.is_file() or file_hash(path) != expected:
                     raise ValueError("QAFactEval artifact changed: " + relative)
             self.identity["weights"] = receipt
+            if "backbone" in self.spec.get("models", {}):
+                from huggingface_hub import snapshot_download
+
+                ms = self.spec["models"]["backbone"]
+                self.qa_backbone = snapshot_download(
+                    ms["id"],
+                    revision=ms["revision"],
+                    allow_patterns=[
+                        "config.json",
+                        "*tokenizer*",
+                        "vocab.json",
+                        "merges.txt",
+                        "pytorch_model.bin",
+                    ],
+                )
+                self.identity["backbone"] = {"model": ms, "files": tree_hash(Path(self.qa_backbone))}
         self.identity["worker_sha256"] = file_hash(Path(__file__))
 
     def score(self, request):
@@ -136,6 +152,22 @@ class Backend:
             return scores
         if self.model is None:
             import qafacteval
+
+            if getattr(self, "qa_backbone", None):
+                from allennlp.predictors import Predictor
+
+                original_from_path = Predictor.from_path
+
+                def pinned_generator(archive_path, *args, **kwargs):
+                    overrides = json.loads(kwargs.get("overrides") or "{}")
+                    overrides.setdefault("model", {})["model_name"] = self.qa_backbone
+                    overrides.setdefault("dataset_reader", {})["model_name"] = self.qa_backbone
+                    kwargs["overrides"] = json.dumps(overrides)
+                    return original_from_path(archive_path, *args, **kwargs)
+
+                # The trained archive stays unchanged. Only its base-model/tokenizer URL
+                # is replaced by the exact pinned HF snapshot; no retired S3/CDN URLs.
+                Predictor.from_path = staticmethod(pinned_generator)
 
             # QAEval uses -1 for CPU; the original QUIP scorer passes that integer to
             # torch.Module.to(), which requires 'cpu'. Keep the compatibility shim local.

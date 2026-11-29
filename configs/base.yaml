@@ -49,6 +49,10 @@ verifiers:
       checkpoint_file: AlignScore-large.ckpt
   qafacteval:
     backend: qafacteval
+    models:
+      backbone:
+        id: facebook/bart-large
+        revision: cb48c1365bd826bd521f650dc2e0940aee54720c
     options:
       command:
       - docker

@@ -29,7 +29,7 @@ def patterns(key):
         "vocab.*",
         "merges.txt",
     ]
-    if key in {"minicheck.model", "refchecker.checker"}:
+    if key in {"minicheck.model", "refchecker.checker", "qafacteval.backbone"}:
         common += ["pytorch_model.bin"]
     else:
         common += ["*.safetensors", "*.safetensors.index.json"]
@@ -40,6 +40,7 @@ def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument("--config", default="configs/pilot.yaml")
     parser.add_argument("--keys", nargs="+", help="Lock keys, for example refchecker.extractor")
+    parser.add_argument("--filenames", nargs="+", help="Fetch selected files only; no complete-model receipt")
     parser.add_argument("--offline", action="store_true", help="Verify the local cache without network")
     args = parser.parse_args()
     config = load_config(args.config)
@@ -57,9 +58,14 @@ def main():
                 revision=entry["revision"],
                 max_workers=2,
                 local_files_only=args.offline,
-                **patterns(key),
+                **({"allow_patterns": args.filenames} if args.filenames else patterns(key)),
             )
         )
+        if args.filenames:
+            print(
+                f"Downloaded selected files for {key}; complete model validation still required", flush=True
+            )
+            continue
         if key in {"judge", "refchecker.extractor"}:
             indexes = list(root.glob("*.safetensors.index.json"))
             if len(indexes) != 1:
