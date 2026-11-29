@@ -131,7 +131,8 @@ def main():
             str(root / "operations/cluster_cpu_parallel.sh"),
             str(args.run_receipt.resolve()),
         ]
-        new = int(subprocess.check_output(command, text=True).strip().split(";")[0])
+        # --chdir sets WorkDir; SLURM_SUBMIT_DIR still comes from the submitter's cwd.
+        new = int(subprocess.check_output(command, text=True, cwd=root).strip().split(";")[0])
         record["new_cpu_array"] = new
         record["array_tasks"] = {
             "0": "entities, all 1000 examples",
