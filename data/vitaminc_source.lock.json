@@ -1,0 +1,9 @@
+{
+  "repo_id": "tals/vitaminc",
+  "repo_type": "dataset",
+  "revision": "be6febb761b0b2807687e61e0b5282e459df2fa0",
+  "path": "test.jsonl",
+  "sha256": "7ad1808dbc30c62e0a1427a53022d0dfaff668a1fde3c4b612a2d266edd753ad",
+  "bytes": 28717099,
+  "url": "https://huggingface.co/datasets/tals/vitaminc/resolve/be6febb761b0b2807687e61e0b5282e459df2fa0/test.jsonl"
+}

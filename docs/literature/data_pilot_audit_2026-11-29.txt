@@ -1,0 +1,167 @@
+DATENPRÜFUNG FÜR DEN VERIFIER-PILOTEN
+Stand: 29.11.2026
+
+ERGEBNIS
+RAGTruth reicht für einen Pilotversuch mit mindestens acht Sätzen und 200
+Wörtern pro Antwort. TofuEval reicht für dieses Langantwort-Kriterium nicht.
+Für mindestens 300 Wörter pro Antwort reicht RAGTruth allein nicht für die
+zuvor vorgeschlagenen 400 Fälle. Die Länge ist deshalb ausdrücklich in
+Strata auszuwerten. Es wurden keine Judge- oder Verifier-Modelle ausgeführt.
+
+ZÄHLVERFAHREN UND FILTER
+- Ausgezählt wurden heruntergeladene veröffentlichte Datensatzdateien.
+  Die Repository-Commits und SHA-256-Prüfsummen stehen im Stichprobenmanifest.
+- Wortzählung: Unicode-RegEx \\b\\w+(?:[’'-]\\w+)*\\b.
+- RAGTruth-Satzgrenzen: pysbd 0.3.4, Sprache Englisch, clean=False.
+  Satzgrenzen sind automatisch geschätzt; Aufzählungen und Überschriften
+  können die Zählung beeinflussen. Der zusätzliche Wortfilter begrenzt
+  die Auswahl sehr kurzer Satzfragmente. Vor Modellläufen Stichprobe prüfen.
+- TofuEval, UniSumEval und DiverseSumm: veröffentlichte Satzgrenzen der
+  Annotationen. Satzanzahlen zwischen Datensätzen sind nicht tokenizerneutral.
+- RAGTruth: task_type QA oder Summary, quality good, Evidenztext vorhanden.
+  Data2txt und als verweigert oder abgeschnitten markierte Antworten entfallen.
+- TofuEval: Rekonstruktion über Domäne, doc_id, annotation_id, topic,
+  model_name, sortiert nach sent_idx. Eine Gruppe mit nicht eindeutigen
+  Satzindizes wurde ausgeschlossen. Die aktuelle Fassung enthält Model-Extra;
+  ihre Fallzahl entspricht daher nicht genau der ursprünglichen Paperzahl.
+- UniSumEval: vollständige konsistente Satzlabels, vorhandene Evidenz,
+  gültiger menschlich abgeleiteter Faithfulness-Score. Für LLM-Zählungen
+  wurden die als bart bzw. t5 bezeichneten Summarizer ausgeschlossen.
+- DiverseSumm: Es wurde die aufbereitete Annotationsfassung von Wan et al.
+  (NAACL 2025) geprüft. Diese ist von DiverSumm (EACL 2024) zu unterscheiden.
+
+EIGENE AUSZÄHLUNG
+                              gültig   Quellen  Median Wörter  >=8 Sätze
+RAGTruth QA/Summary/good       11.422     1.932            106       3.097
+TofuEval                       1.776       100             50           0
+UniSumEval, LLM-Teilmenge       1.378       225             83         164
+DiverseSumm-Annotationen          377       100            171         202
+
+                            >=8 und >=200 Wörter   >=8 und >=300 Wörter
+RAGTruth Gesamt                  904 / 635 Quellen       73 / 65 Quellen
+  ursprünglicher Train-Split     794 / 557 Quellen       65 / 57 Quellen
+  ursprünglicher Test-Split      110 /  78 Quellen        8 /  8 Quellen
+TofuEval                           0 /   0 Quellen        0 /  0 Quellen
+UniSumEval, LLM-Teilmenge           79 /  57 Quellen       30 / 28 Quellen
+DiverseSumm-Annotationen          125 /  94 Quellen       15 / 15 Quellen
+
+TofuEval hat maximal sieben annotierte Sätze und maximal 143 Wörter pro
+rekonstruierter gültiger Antwort. Die Annahme, 200 lange TofuEval-Antworten
+für den Piloten auswählen zu können, war daher nicht haltbar.
+
+In UniSumEval ist length=long eine Metainformation zum Quelltext. Sie wurde
+nicht als Nachweis einer langen Antwort verwendet. Die vorhandenen
+Satzlisten decken für alle 1.828 gültigen UniSumEval-Antworten sowie alle
+377 DiverseSumm-Antworten den kompletten Antworttext ab (nach Normalisierung
+von Wortzeichen und Leerraum); es handelt sich nicht nur um erste Ausschnitte.
+
+KONKRET AUSGEWÄHLTE STICHPROBE
+Die Auswahl ist ein begründeter Vorschlag; IDs wurden mit Seed 20261129
+festgehalten. Jeder der sechs Judge-Versuchsarme erhält dieselben Fälle.
+
+RAGTruth: 400 Antworten aus 400 verschiedenen Evidenzquellen, ausschließlich
+aus dem ursprünglichen Train-Split. Auswahl zunächst nach Quellen, dann
+zufällige Antwort innerhalb des passenden Längenstratums.
+
+Partition          Fälle   200-299 Wörter  >=300 Wörter  gestützt / problematisch
+Entwicklung          100              90             10           51 / 49
+Pilotauswertung      300             260             40          153 /147
+
+Die Aufteilung wurde innerhalb der Längenstrata nach QA/Summary und
+menschlich abgeleitetem Gesamtlabel stratifiziert. Die Klassenverteilung
+wurde nicht anhand von Verifier-Ausgaben gewählt. Entwicklung: 64 QA und
+36 Summary; Pilotauswertung: 190 QA und 110 Summary.
+
+Die Entwicklungs- und Pilotauswertung teilen weder Quellen-IDs noch exakte
+normalisierte Evidenztexte. Es gibt auch keine solchen Überschneidungen
+der ausgewählten RAGTruth-Fälle mit dem offiziellen RAGTruth-Testsplit.
+Das ist kein Nachweis gegen semantische Duplikate oder Vortrainingskontakt.
+
+Diese 400 Original-Train-Fälle sind für den Piloten reserviert und sollten
+später nicht als SFT-/DPO-Trainingsbeispiele wiederverwendet werden.
+Die Pilotauswertung dient der Ensemble-Auswahl und ersetzt keinen finalen
+Test der späteren Masterarbeit.
+
+ZUSÄTZLICHE, UNGETUNTE TRANSFERDIAGNOSTIK
+- DiverseSumm: 80 Antworten aus 80 Ereignis-/Dokumentgruppen,
+  68 vollständig gestützt, 12 mit mindestens einem Satzfehler.
+- UniSumEval: 50 Antworten aus 50 Quelldokumentgruppen,
+  35 vollständig gestützt, 15 mit mindestens einem Satzfehler.
+- Alle Fälle erfüllen mindestens acht annotierte Sätze und 200 Wörter.
+- Die Transferauswahl ist gezielt fehlerangereichert. Sie schätzt keine
+  natürliche Fehlerhäufigkeit. Ergebnisse pro Datensatz und Klasse angeben;
+  nicht ungewichtet mit RAGTruth zu einer einzigen Zahl zusammenwerfen.
+- Eine Alternative wurde pro Quellgruppe gewählt. Exakte Evidenzduplikate
+  zwischen den ausgewählten Datensätzen wurden ausgeschlossen.
+- Enthaltene Quellen sind bei DiverseSumm bis zu 17.181 Wörter lang,
+  bei UniSumEval bis zu 9.042 Wörter. Das Kontextfenster des konkreten Judges
+  wurde nicht geprüft. Keine stillschweigende Kürzung: Tokenlängen vor dem
+  Lauf messen und alle Bedingungen identisch behandeln.
+- Diese beiden Datensätze erlauben zusätzlich einen satzbezogenen
+  Stützungsgrad aus den menschlichen Satzlabels. Die Rohlabels haben
+  unterschiedliche Richtungen: UniSumEval 1=Fehler; DiverseSumm 1=gestützt.
+- Dem Judge werden nur die vorgesehenen Eingaben übergeben: Anfrage,
+  Evidenz, Antwort und die Signale der jeweiligen Versuchsbedingung.
+  Menschliche Referenzlabels, Fehlererklärungen und bereits im Datensatz
+  gespeicherte maschinelle Bewertungen bleiben außerhalb seiner Eingabe.
+
+WEITERE GEPRÜFTE ALTERNATIVEN
+- LongEval/SQuALITY in der öffentlichen NAACL-2025-Aufbereitung:
+  40 Zusammenfassungen insgesamt; 29 erfüllen >=8 Sätze und >=200 Wörter
+  (19 Quellen), davon 23 auch >=300 Wörter (17 Quellen). Klein, überwiegend
+  ältere Summarization-Systeme; die Rohannotation und ihre Zuordnung wurden
+  nicht vollständig validiert. Nicht Teil der ausgewählten Pilotstichprobe.
+- StorySumm: 96 Antworten aus 32 Geschichten; nur 12 erfüllen >=8 Sätze und
+  >=200 Wörter (11 Quellen), keine >=300 Wörter. Als Hauptalternative zu klein.
+- FaStfact-Bench: 400 manuell annotierte lange QA-Generierungen vorhanden,
+  aber im geprüften Annotationsrelease kein fixer vollständiger Evidenzkontext
+  pro Antwort. Offene Weltfaktizität ist nicht automatisch Stützung durch
+  vorgegebene Evidenz. Kein direkter Ersatz ohne zusätzliche Aufbereitung
+  und Prüfung, ob die Labels für den gewählten Evidenzstand gültig bleiben.
+- RAGChecker-Metaevaluation: 560 Zeilen sind zwei Annotationen für 280
+  Antwortpaarvergleiche, nicht 560 unabhängige Beispiele mit absoluten
+  Grounding-Labels. Nicht als gleichartige Pilotfälle gezählt.
+- FABLES bietet lange Zusammenfassungen und menschliche Claim-Labels,
+  veröffentlicht aber die vollständigen Buchtexte nicht frei. Kein sofort
+  einsetzbarer Datensatz mit offen zugänglichem vollständigem Kontext.
+
+OFFENE GRENZEN
+Die vorgeschlagene Kernstichprobe untersucht Antworten ab 200 Wörtern;
+sie belegt keine Eignung für mehrere tausend Wörter lange Antworten.
+Die 40 Fälle ab 300 Wörtern in der Pilotauswertung sind ein kleines
+Längenstratum. Die Daten stammen überwiegend von älteren Generatoren.
+Die Anzahl von 300 Pilotfällen ist ein Startbudget, keine Poweranalyse.
+Ein geringer oder statistisch unklarer Effekt ist kein Nachweis der
+Gleichwertigkeit der verglichenen Judge-Varianten.
+
+Es wurden Länge, Dateischema, Labelkonsistenz, Evidenzverfügbarkeit und
+exakte Überschneidungen geprüft. Nicht vollständig geprüft wurden alle
+semantischen Annotationen, semantischen Duplikate, Verifier-Trainingsdaten,
+Nutzungsbedingungen sämtlicher Ursprungsquellen oder Judge-Tokenbudgets.
+
+QUELLEN
+RAGTruth: https://github.com/ParticleMedia/RAGTruth
+Paper: https://aclanthology.org/2024.acl-long.585/
+TofuEval: https://github.com/amazon-science/tofueval
+Paper: https://aclanthology.org/2024.naacl-long.251/
+UniSumEval: https://github.com/DISL-Lab/UniSumEval-v1.0
+Paper: https://aclanthology.org/2024.findings-emnlp.227/
+DiverseSumm: https://github.com/salesforce/DiverseSumm
+Paper: https://aclanthology.org/2024.naacl-long.32/
+Geprüfte aufbereitete Annotationen:
+https://github.com/meetdavidwan/longformfact/tree/0525fb638db4b212b52250274e043323d172b6cd/data/metric_benchmark
+Paper zur Aufbereitung: https://aclanthology.org/2025.naacl-long.442/
+LongEval: https://github.com/martiansideofthemoon/longeval-summarization
+StorySumm: https://github.com/melaniesubbiah/storysumm
+FaStfact: https://github.com/Yingjia-Wan/FaStfact
+RAGChecker: https://github.com/amazon-science/RAGChecker
+FABLES: https://github.com/mungg/FABLES
+
+DATEIEN
+Stichprobenmanifest.json: Auswahl-IDs, Splits, Labels, Längen, Quellenstände.
+Stichprobe_ohne_Goldlabels.json: Auswahl-IDs ohne Referenzlabels.
+Laengenstatistik_RAGTruth_TofuEval.json: vollständige Auszählung der Hauptdaten.
+Laengenstatistik_Alternativen.json: Auszählung der heruntergeladenen Alternativen.
+Die Analyseprogramme sind zur Nachvollziehbarkeit beigelegt. Rohdatendateien
+liegen im temporären Analyseordner; die Datenstände sind über Commits und
+Prüfsummen im Manifest festgehalten.

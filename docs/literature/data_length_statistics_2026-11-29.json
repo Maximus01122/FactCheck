@@ -1,0 +1,509 @@
+{
+  "RAGTruth": {
+    "raw": {
+      "n": 17790,
+      "sources": 2965,
+      "supported": 10126,
+      "unsupported": 7664,
+      "word_median": 124.0,
+      "word_p90": 212,
+      "word_max": 632,
+      "sent_median": 7.0,
+      "sent_max": 52,
+      "s8": {
+        "n": 7216,
+        "sources": 2256,
+        "supported": 3224,
+        "unsupported": 3992
+      },
+      "w200": {
+        "n": 2405,
+        "sources": 1485,
+        "supported": 1059,
+        "unsupported": 1346
+      },
+      "w300": {
+        "n": 109,
+        "sources": 100,
+        "supported": 38,
+        "unsupported": 71
+      },
+      "s8_w200": {
+        "n": 2381,
+        "sources": 1474,
+        "supported": 1049,
+        "unsupported": 1332
+      },
+      "s8_w300": {
+        "n": 109,
+        "sources": 100,
+        "supported": 38,
+        "unsupported": 71
+      }
+    },
+    "eligible": {
+      "n": 11422,
+      "sources": 1932,
+      "supported": 8032,
+      "unsupported": 3390,
+      "word_median": 106.0,
+      "word_p90": 190,
+      "word_max": 632,
+      "sent_median": 6.0,
+      "sent_max": 52,
+      "s8": {
+        "n": 3097,
+        "sources": 1221,
+        "supported": 1840,
+        "unsupported": 1257
+      },
+      "w200": {
+        "n": 928,
+        "sources": 646,
+        "supported": 493,
+        "unsupported": 435
+      },
+      "w300": {
+        "n": 73,
+        "sources": 65,
+        "supported": 28,
+        "unsupported": 45
+      },
+      "s8_w200": {
+        "n": 904,
+        "sources": 635,
+        "supported": 483,
+        "unsupported": 421
+      },
+      "s8_w300": {
+        "n": 73,
+        "sources": 65,
+        "supported": 28,
+        "unsupported": 45
+      }
+    },
+    "by_split": {
+      "test": {
+        "n": 1775,
+        "sources": 300,
+        "supported": 1411,
+        "unsupported": 364,
+        "word_median": 101,
+        "word_p90": 183,
+        "word_max": 359,
+        "sent_median": 5,
+        "sent_max": 29,
+        "s8": {
+          "n": 385,
+          "sources": 162,
+          "supported": 266,
+          "unsupported": 119
+        },
+        "w200": {
+          "n": 116,
+          "sources": 81,
+          "supported": 76,
+          "unsupported": 40
+        },
+        "w300": {
+          "n": 8,
+          "sources": 8,
+          "supported": 4,
+          "unsupported": 4
+        },
+        "s8_w200": {
+          "n": 110,
+          "sources": 78,
+          "supported": 74,
+          "unsupported": 36
+        },
+        "s8_w300": {
+          "n": 8,
+          "sources": 8,
+          "supported": 4,
+          "unsupported": 4
+        }
+      },
+      "train": {
+        "n": 9647,
+        "sources": 1632,
+        "supported": 6621,
+        "unsupported": 3026,
+        "word_median": 107,
+        "word_p90": 191,
+        "word_max": 632,
+        "sent_median": 6,
+        "sent_max": 52,
+        "s8": {
+          "n": 2712,
+          "sources": 1059,
+          "supported": 1574,
+          "unsupported": 1138
+        },
+        "w200": {
+          "n": 812,
+          "sources": 565,
+          "supported": 417,
+          "unsupported": 395
+        },
+        "w300": {
+          "n": 65,
+          "sources": 57,
+          "supported": 24,
+          "unsupported": 41
+        },
+        "s8_w200": {
+          "n": 794,
+          "sources": 557,
+          "supported": 409,
+          "unsupported": 385
+        },
+        "s8_w300": {
+          "n": 65,
+          "sources": 57,
+          "supported": 24,
+          "unsupported": 41
+        }
+      }
+    },
+    "by_task": {
+      "Data2txt": {
+        "n": 0
+      },
+      "QA": {
+        "n": 5767,
+        "sources": 989,
+        "supported": 4061,
+        "unsupported": 1706,
+        "word_median": 114,
+        "word_p90": 199,
+        "word_max": 381,
+        "sent_median": 6,
+        "sent_max": 52,
+        "s8": {
+          "n": 2270,
+          "sources": 824,
+          "supported": 1268,
+          "unsupported": 1002
+        },
+        "w200": {
+          "n": 572,
+          "sources": 412,
+          "supported": 234,
+          "unsupported": 338
+        },
+        "w300": {
+          "n": 40,
+          "sources": 37,
+          "supported": 8,
+          "unsupported": 32
+        },
+        "s8_w200": {
+          "n": 560,
+          "sources": 403,
+          "supported": 229,
+          "unsupported": 331
+        },
+        "s8_w300": {
+          "n": 40,
+          "sources": 37,
+          "supported": 8,
+          "unsupported": 32
+        }
+      },
+      "Summary": {
+        "n": 5655,
+        "sources": 943,
+        "supported": 3971,
+        "unsupported": 1684,
+        "word_median": 100,
+        "word_p90": 177,
+        "word_max": 632,
+        "sent_median": 5,
+        "sent_max": 26,
+        "s8": {
+          "n": 827,
+          "sources": 397,
+          "supported": 572,
+          "unsupported": 255
+        },
+        "w200": {
+          "n": 356,
+          "sources": 234,
+          "supported": 259,
+          "unsupported": 97
+        },
+        "w300": {
+          "n": 33,
+          "sources": 28,
+          "supported": 20,
+          "unsupported": 13
+        },
+        "s8_w200": {
+          "n": 344,
+          "sources": 232,
+          "supported": 254,
+          "unsupported": 90
+        },
+        "s8_w300": {
+          "n": 33,
+          "sources": 28,
+          "supported": 20,
+          "unsupported": 13
+        }
+      }
+    }
+  },
+  "TofuEval": {
+    "raw": {
+      "n": 1777,
+      "sources": 100,
+      "supported": 1097,
+      "unsupported": 680,
+      "word_median": 50,
+      "word_p90": 84,
+      "word_max": 143,
+      "sent_median": 3,
+      "sent_max": 7,
+      "s8": {
+        "n": 0,
+        "sources": 0,
+        "supported": 0,
+        "unsupported": 0
+      },
+      "w200": {
+        "n": 0,
+        "sources": 0,
+        "supported": 0,
+        "unsupported": 0
+      },
+      "w300": {
+        "n": 0,
+        "sources": 0,
+        "supported": 0,
+        "unsupported": 0
+      },
+      "s8_w200": {
+        "n": 0,
+        "sources": 0,
+        "supported": 0,
+        "unsupported": 0
+      },
+      "s8_w300": {
+        "n": 0,
+        "sources": 0,
+        "supported": 0,
+        "unsupported": 0
+      }
+    },
+    "eligible": {
+      "n": 1776,
+      "sources": 100,
+      "supported": 1096,
+      "unsupported": 680,
+      "word_median": 50.0,
+      "word_p90": 84,
+      "word_max": 143,
+      "sent_median": 3.0,
+      "sent_max": 7,
+      "s8": {
+        "n": 0,
+        "sources": 0,
+        "supported": 0,
+        "unsupported": 0
+      },
+      "w200": {
+        "n": 0,
+        "sources": 0,
+        "supported": 0,
+        "unsupported": 0
+      },
+      "w300": {
+        "n": 0,
+        "sources": 0,
+        "supported": 0,
+        "unsupported": 0
+      },
+      "s8_w200": {
+        "n": 0,
+        "sources": 0,
+        "supported": 0,
+        "unsupported": 0
+      },
+      "s8_w300": {
+        "n": 0,
+        "sources": 0,
+        "supported": 0,
+        "unsupported": 0
+      }
+    },
+    "by_split": {
+      "dev": {
+        "n": 1242,
+        "sources": 70,
+        "supported": 776,
+        "unsupported": 466,
+        "word_median": 50.0,
+        "word_p90": 83,
+        "word_max": 143,
+        "sent_median": 3.0,
+        "sent_max": 7,
+        "s8": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "w200": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "w300": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "s8_w200": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "s8_w300": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        }
+      },
+      "test": {
+        "n": 534,
+        "sources": 30,
+        "supported": 320,
+        "unsupported": 214,
+        "word_median": 51.0,
+        "word_p90": 86,
+        "word_max": 126,
+        "sent_median": 3.0,
+        "sent_max": 6,
+        "s8": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "w200": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "w300": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "s8_w200": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "s8_w300": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        }
+      }
+    },
+    "by_task": {
+      "mediasum": {
+        "n": 893,
+        "sources": 50,
+        "supported": 522,
+        "unsupported": 371,
+        "word_median": 50,
+        "word_p90": 81,
+        "word_max": 143,
+        "sent_median": 3,
+        "sent_max": 7,
+        "s8": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "w200": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "w300": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "s8_w200": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "s8_w300": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        }
+      },
+      "meetingbank": {
+        "n": 883,
+        "sources": 50,
+        "supported": 574,
+        "unsupported": 309,
+        "word_median": 51,
+        "word_p90": 88,
+        "word_max": 137,
+        "sent_median": 3,
+        "sent_max": 6,
+        "s8": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "w200": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "w300": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "s8_w200": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        },
+        "s8_w300": {
+          "n": 0,
+          "sources": 0,
+          "supported": 0,
+          "unsupported": 0
+        }
+      }
+    }
+  }
+}

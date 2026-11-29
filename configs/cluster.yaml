@@ -1,0 +1,34 @@
+extends: pilot.yaml
+name: vitaminc_1000_cluster
+judge:
+  device: cuda
+verifiers:
+  minicheck:
+    models:
+      model:
+        device: cuda
+  alignscore:
+    options:
+      device: cuda
+  refchecker:
+    models:
+      extractor:
+        device: cuda
+      checker:
+        device: cuda
+  entities:
+    models:
+      model:
+        device: cpu
+  similarity:
+    models:
+      model:
+        device: cuda
+  qafacteval:
+    options:
+      # The cluster provides Python 3.8, allowing a native isolated CPU worker.
+      command:
+        - .venvs/qafacteval/bin/python
+        - workers/worker.py
+      cuda_device: -1
+      worker_project_root: ${FACTCHECK_PROJECT_ROOT}

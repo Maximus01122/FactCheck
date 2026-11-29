@@ -1,0 +1,165 @@
+name: vitaminc_1000_qwen35_4b
+seed: 20261129
+judge:
+  id: Qwen/Qwen3.5-4B
+  revision: 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
+conditions:
+  J0: []
+  JE:
+  - minicheck
+  - alignscore
+  - qafacteval
+  - refchecker
+  - entities
+  - similarity
+verifiers:
+  minicheck:
+    backend: minicheck
+    models:
+      model:
+        id: lytang/MiniCheck-Flan-T5-Large
+        revision: 96eafd01cee2d16cf81aaa2fb226b14f422a37b3
+        max_input_tokens: 2048
+    options:
+      window_words: 120
+      window_overlap: 30
+      batch_size: 8
+      threshold: 0.5
+  alignscore:
+    backend: alignscore
+    models:
+      model:
+        id: yzha/AlignScore
+        revision: 8509e78d25bb914939fc585c626500c9b2944249
+        max_input_tokens: 512
+      backbone:
+        id: FacebookAI/roberta-large
+        revision: 722cf37b1afa9454edce342e7895e588b6ff1d59
+    options:
+      window_words: 120
+      window_overlap: 30
+      batch_size: 8
+      threshold: 0.5
+      command:
+      - .venvs/alignscore/bin/python
+      - workers/worker.py
+      device: auto
+      repository_path: vendor/alignscore
+      repository_commit: a0936d5afee642a46b22f6c02a163478447aa493
+      checkpoint_file: AlignScore-large.ckpt
+  qafacteval:
+    backend: qafacteval
+    models:
+      backbone:
+        id: facebook/bart-large
+        revision: cb48c1365bd826bd521f650dc2e0940aee54720c
+    options:
+      command:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --platform
+      - linux/amd64
+      - -v
+      - ${FACTCHECK_PROJECT_ROOT}:/project
+      - -w
+      - /project
+      - factcheck-qafacteval:legacy
+      repository_path: vendor/qafacteval
+      repository_commit: 01177f11cc05f8b3e75511a0cfa54bac19324d09
+      models_path: artifacts/qafacteval_models
+      cuda_device: -1
+      batch_size: 8
+      worker_project_root: /project
+  refchecker:
+    backend: refchecker
+    models:
+      extractor:
+        id: dongyru/Mistral-7B-Claim-Extractor
+        revision: fbc414ebe8a3aef8af1793b2b3d8f3f91dd29827
+        max_input_tokens: 16384
+        max_new_tokens: 2048
+      checker:
+        id: ynie/roberta-large-snli_mnli_fever_anli_R1_R2_R3-nli
+        revision: 5b605abab9b75bc87ab66cfc049ef58d9d64b8ed
+        max_input_tokens: 512
+    options:
+      window_words: 120
+      window_overlap: 30
+      batch_size: 8
+      label_order:
+      - entailment
+      - neutral
+      - contradiction
+      prompt_source:
+        url: https://raw.githubusercontent.com/amazon-science/RefChecker/1df1b25cee792ba2b171302e31ca4f768bd67703/refchecker/extractor/extractor_prompts.py
+        sha256: 41c28a5762e76a2a60e10ddddb3d91537b46eb9a53213148819bc5a6ce084e07
+  entities:
+    backend: entities
+    options:
+      # The pinned HF model is spaCy 3.7; isolate it from the modern judge environment.
+      command:
+      - .venvs/alignscore/bin/python
+      - workers/worker.py
+    models:
+      model:
+        id: spacy/en_core_web_lg
+        revision: 557bf758b8b070251eef3a62dd5442e72e72e2ce
+  similarity:
+    backend: similarity
+    models:
+      model:
+        id: sentence-transformers/all-MiniLM-L6-v2
+        revision: 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+        max_input_tokens: 256
+    options:
+      window_words: 120
+      window_overlap: 30
+      batch_size: 8
+data:
+  provider: vitaminc
+  source_lock: data/vitaminc_source.lock.json
+  source_split: test
+  revision_types:
+  - real
+  sample_size: 1000
+  sample_seed: 20261129
+evaluation:
+  phase: pilot
+  allow_signal_errors: false
+  pilot_baseline: J0
+  pilot_ensemble: JE
+conflict_analysis:
+  enabled: true
+  support_rules:
+    minicheck:
+      threshold: 0.5
+      uncertainty_margin: 0.05
+      origin: fixed_exploratory_not_calibrated_on_pilot
+    alignscore:
+      threshold: 0.5
+      uncertainty_margin: 0.05
+      origin: fixed_exploratory_not_calibrated_on_pilot
+  review_random: 50
+  review_conflict: 50
+training:
+  method: sft
+  condition: JE
+  max_length: 24576
+  overflow_policy: error
+  extra_arguments:
+    optim: adamw_torch
+    bf16: false
+    fp16: false
+prompt_signal_scales:
+  minicheck: 0-1; 0=not supported, 1=supported
+  alignscore: 0-1; 0=not supported, 1=supported
+  qafacteval: 0-1; higher=more consistent
+  refchecker: 0-1; 0=no supported triplets, 1=all triplets supported
+  entities: 0-1; 0=no matches, 1=all entities matched
+  similarity: -1 to 1; higher=more similar
+prompt_score_normalization:
+  qafacteval:
+    input_min: 0.0
+    input_max: 5.0
