@@ -42,6 +42,50 @@ def load_alignscore_state(model, state):
     model.load_state_dict(state, strict=True)
 
 
+@contextlib.contextmanager
+def pinned_generation_archive(backbone, generation_path):
+    from allennlp.models.archival import load_archive
+    from allennlp.predictors import Predictor
+
+    descriptor = Predictor.__dict__["from_path"]
+    original = Predictor.from_path
+
+    def from_path(
+        archive_path,
+        predictor_name=None,
+        cuda_device=-1,
+        dataset_reader_to_load="validation",
+        frozen=True,
+        import_plugins=True,
+    ):
+        if Path(archive_path).resolve() != Path(generation_path).resolve():
+            return original(
+                archive_path, predictor_name, cuda_device, dataset_reader_to_load,
+                frozen, import_plugins,
+            )
+        if import_plugins:
+            from allennlp.common import plugins
+
+            plugins.import_plugins()
+        overrides = json.dumps({
+            "model": {"model_name": backbone},
+            "dataset_reader": {"model_name": backbone},
+        })
+        archive = load_archive(archive_path, cuda_device=cuda_device, overrides=overrides)
+        return Predictor.from_archive(
+            archive, predictor_name,
+            dataset_reader_to_load=dataset_reader_to_load, frozen=frozen,
+        )
+
+    # AllenNLP 1.1 accepts overrides on load_archive, not Predictor.from_path.
+    # Only substitute the pinned base-model URL for the unchanged trained archive.
+    Predictor.from_path = staticmethod(from_path)
+    try:
+        yield
+    finally:
+        Predictor.from_path = descriptor
+
+
 class Backend:
     def __init__(self, payload):
         self.spec = payload["spec"]
@@ -168,22 +212,6 @@ class Backend:
         if self.model is None:
             import qafacteval
 
-            if getattr(self, "qa_backbone", None):
-                from allennlp.predictors import Predictor
-
-                original_from_path = Predictor.from_path
-
-                def pinned_generator(archive_path, *args, **kwargs):
-                    overrides = json.loads(kwargs.get("overrides") or "{}")
-                    overrides.setdefault("model", {})["model_name"] = self.qa_backbone
-                    overrides.setdefault("dataset_reader", {})["model_name"] = self.qa_backbone
-                    kwargs["overrides"] = json.dumps(overrides)
-                    return original_from_path(archive_path, *args, **kwargs)
-
-                # The trained archive stays unchanged. Only its base-model/tokenizer URL
-                # is replaced by the exact pinned HF snapshot; no retired S3/CDN URLs.
-                Predictor.from_path = staticmethod(pinned_generator)
-
             # QAEval uses -1 for CPU; the original QUIP scorer passes that integer to
             # torch.Module.to(), which requires 'cpu'. Keep the compatibility shim local.
             original = qafacteval.LERCQuipScorer
@@ -195,19 +223,28 @@ class Backend:
 
             qafacteval.LERCQuipScorer = quip_cpu_compatible
             folder = self.folder
-            self.model = qafacteval.QAFactEval(
-                lerc_quip_path=str(folder / "quip-512-mocha"),
-                generation_model_path=str(folder / "generation/model.tar.gz"),
-                answering_model_dir=str(folder / "answering"),
-                lerc_model_path=str(folder / "lerc/model.tar.gz"),
-                lerc_pretrained_model_path=str(folder / "lerc/pretraining.tar.gz"),
-                cuda_device=self.options.get("cuda_device", -1),
-                use_lerc_quip=True,
-                verbose=False,
-                generation_batch_size=self.options.get("batch_size", 8),
-                answering_batch_size=self.options.get("batch_size", 8),
-                lerc_batch_size=4,
+            generation = str(folder / "generation/model.tar.gz")
+            pinned = (
+                pinned_generation_archive(self.qa_backbone, generation)
+                if getattr(self, "qa_backbone", None) else contextlib.nullcontext()
             )
+            try:
+                with pinned:
+                    self.model = qafacteval.QAFactEval(
+                        lerc_quip_path=str(folder / "quip-512-mocha"),
+                        generation_model_path=generation,
+                        answering_model_dir=str(folder / "answering"),
+                        lerc_model_path=str(folder / "lerc/model.tar.gz"),
+                        lerc_pretrained_model_path=str(folder / "lerc/pretraining.tar.gz"),
+                        cuda_device=self.options.get("cuda_device", -1),
+                        use_lerc_quip=True,
+                        verbose=False,
+                        generation_batch_size=self.options.get("batch_size", 8),
+                        answering_batch_size=self.options.get("batch_size", 8),
+                        lerc_batch_size=4,
+                    )
+            finally:
+                qafacteval.LERCQuipScorer = original
         output = self.model.score_batch_qafacteval(
             [request["document"]], [[request["response"]]], return_qa_pairs=True
         )[0]
