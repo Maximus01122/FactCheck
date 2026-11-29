@@ -1,0 +1,39 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "label": {
+      "enum": [
+        "SUPPORTS",
+        "REFUTES",
+        "NOT ENOUGH INFO"
+      ],
+      "title": "Label",
+      "type": "string"
+    },
+    "explanation": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Explanation"
+    },
+    "evidence_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "label",
+    "explanation",
+    "evidence_ids"
+  ],
+  "title": "Judgment",
+  "type": "object"
+}

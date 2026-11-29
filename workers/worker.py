@@ -1,0 +1,189 @@
+"""Standalone worker: deliberately imports no packages from the modern judge environment."""
+
+import contextlib
+import hashlib
+import importlib.metadata
+import json
+import random
+import subprocess
+import sys
+import traceback
+from pathlib import Path
+
+
+def file_hash(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def tree_hash(root):
+    return {
+        str(p.relative_to(root)): file_hash(p)
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and ".git" not in p.parts and "__pycache__" not in p.parts
+    }
+
+
+class Backend:
+    def __init__(self, payload):
+        self.spec = payload["spec"]
+        self.options = self.spec["options"]
+        self.root = Path(payload["project_root"])
+        repo = self.root / self.options["repository_path"]
+        actual = subprocess.check_output(
+            ["git", "-c", "safe.directory=" + str(repo), "-C", str(repo), "rev-parse", "HEAD"],
+            text=True,
+        ).strip()
+        if actual != self.options["repository_commit"]:
+            raise ValueError("Worker repository is not at the configured immutable commit")
+        self.identity = {
+            "repository_commit": actual,
+            "source_files": tree_hash(repo),
+            "python": sys.version,
+            "packages": {d.metadata["Name"]: d.version for d in importlib.metadata.distributions()},
+        }
+        sys.path.insert(0, str(repo / "src" if self.spec["backend"] == "alignscore" else repo))
+        import numpy as np
+        import torch
+
+        random.seed(payload["seed"])
+        np.random.seed(payload["seed"])
+        torch.manual_seed(payload["seed"])
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(payload["seed"])
+        self.model = None
+        if self.spec["backend"] == "alignscore":
+            from huggingface_hub import hf_hub_download, snapshot_download
+
+            ms = self.spec["models"]["model"]
+            self.ckpt = hf_hub_download(ms["id"], self.options["checkpoint_file"], revision=ms["revision"])
+            backbone = self.spec["models"]["backbone"]
+            self.backbone = snapshot_download(
+                backbone["id"],
+                revision=backbone["revision"],
+                allow_patterns=["config.json", "*tokenizer*", "vocab.json", "merges.txt"],
+            )
+            self.identity["weights"] = {
+                "checkpoint_sha256": file_hash(self.ckpt),
+                "checkpoint_revision": ms["revision"],
+                "backbone_revision": backbone["revision"],
+            }
+        else:
+            self.folder = self.root / self.options["models_path"]
+            receipt_path = self.folder / "receipt.json"
+            receipt = json.loads(receipt_path.read_text())
+            for relative, expected in receipt["files"].items():
+                path = self.folder / relative
+                if not path.is_file() or file_hash(path) != expected:
+                    raise ValueError("QAFactEval artifact changed: " + relative)
+            self.identity["weights"] = receipt
+        self.identity["worker_sha256"] = file_hash(Path(__file__))
+
+    def score(self, request):
+        import torch
+
+        if self.spec["backend"] == "alignscore":
+            if self.model is None:
+                from alignscore.model import BERTAlignModel
+                from transformers import AutoTokenizer
+
+                self.device = self.options.get("device", "cpu")
+                if self.device == "auto":
+                    self.device = "cuda" if torch.cuda.is_available() else "cpu"
+                self.tokenizer = AutoTokenizer.from_pretrained(self.backbone, local_files_only=True)
+                self.model = BERTAlignModel(model=self.backbone, using_pretrained=False)
+                state = torch.load(self.ckpt, map_location="cpu", weights_only=False)
+                self.model.load_state_dict(state["state_dict"], strict=True)
+                self.model.to(self.device).eval()
+            scores = []
+            batch_size = self.options.get("batch_size", 8)
+            for start in range(0, len(request["claims"]), batch_size):
+                encoded = self.tokenizer(
+                    request["contexts"][start : start + batch_size],
+                    request["claims"][start : start + batch_size],
+                    padding=True,
+                    truncation=False,
+                    return_tensors="pt",
+                )
+                if encoded["input_ids"].shape[1] > self.spec["models"]["model"]["max_input_tokens"]:
+                    raise ValueError("AlignScore input exceeds token limit; no truncation performed")
+                encoded = {k: v.to(self.device) for k, v in encoded.items()}
+                with torch.no_grad():
+                    # Official NLI head: index 0 is entailment. The public score(nli) wrapper
+                    # selects a different head; use the underlying model explicitly.
+                    logits = self.model(encoded).tri_label_logits
+                    scores.extend(logits.float().softmax(-1)[:, 0].cpu().tolist())
+            return scores
+        if self.model is None:
+            import qafacteval
+
+            # QAEval uses -1 for CPU; the original QUIP scorer passes that integer to
+            # torch.Module.to(), which requires 'cpu'. Keep the compatibility shim local.
+            original = qafacteval.LERCQuipScorer
+
+            def quip_cpu_compatible(**kwargs):
+                if kwargs.get("cuda_device") == -1:
+                    kwargs["cuda_device"] = "cpu"
+                return original(**kwargs)
+
+            qafacteval.LERCQuipScorer = quip_cpu_compatible
+            folder = self.folder
+            self.model = qafacteval.QAFactEval(
+                lerc_quip_path=str(folder / "quip-512-mocha"),
+                generation_model_path=str(folder / "generation/model.tar.gz"),
+                answering_model_dir=str(folder / "answering"),
+                lerc_model_path=str(folder / "lerc/model.tar.gz"),
+                lerc_pretrained_model_path=str(folder / "lerc/pretraining.tar.gz"),
+                cuda_device=self.options.get("cuda_device", -1),
+                use_lerc_quip=True,
+                verbose=False,
+                generation_batch_size=self.options.get("batch_size", 8),
+                answering_batch_size=self.options.get("batch_size", 8),
+                lerc_batch_size=4,
+            )
+        output = self.model.score_batch_qafacteval(
+            [request["document"]], [[request["response"]]], return_qa_pairs=True
+        )[0]
+        kept_questions = output[1][0] if output[1] else []
+        return {
+            "qa_count": len(kept_questions),
+            "score": float(output[0]["qa-eval"]["lerc_quip"]) if kept_questions else None,
+            "native_output": output,
+        }
+
+
+def main():
+    backend = None
+    for line in sys.stdin:
+        try:
+            request = json.loads(line)
+            # Upstream libraries print progress. Keep stdout exclusively for the protocol.
+            with contextlib.redirect_stdout(sys.stderr):
+                if request["op"] == "init":
+                    backend = Backend(request)
+                    result = backend.identity
+                elif request["op"] == "seed":
+                    import numpy as np
+                    import torch
+
+                    random.seed(request["seed"])
+                    np.random.seed(request["seed"])
+                    torch.manual_seed(request["seed"])
+                    if torch.cuda.is_available():
+                        torch.cuda.manual_seed_all(request["seed"])
+                    result = {}
+                else:
+                    result = backend.score(request)
+            answer = {"result": result}
+            encoded = json.dumps(answer, allow_nan=False, default=lambda x: x.item())
+        except Exception as e:
+            traceback.print_exc(file=sys.stderr)
+            encoded = json.dumps({"error": type(e).__name__ + ": " + str(e)})
+        print(encoded, flush=True)
+
+
+if __name__ == "__main__":
+    main()

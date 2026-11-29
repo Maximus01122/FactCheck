@@ -1,0 +1,10 @@
+# Legacy QAEval 0.1.0 depends on AllenNLP 1.1.0/Torch 1.6/Python 3.8.
+FROM python:3.8.18-bullseye@sha256:270b3fb1efbc54d68f4307b6c2eed4a59c94c641282cebe4a9be3f4ecea8fbc7
+# The full Python image already supplies git and a compiler. Avoid obsolete apt mirrors.
+RUN git --version && gcc --version
+ENV PIP_DEFAULT_TIMEOUT=120 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1
+RUN python -m pip install 'pip==23.3.2' 'setuptools==57.5.0' 'wheel==0.38.4' 'Cython==0.29.36' 'numpy==1.19.5'
+RUN python -m pip install 'qaeval==0.1.0' 'huggingface-hub==0.20.3' 'sentencepiece==0.1.99' 'overrides==3.1.0' 'protobuf==3.20.3'
+RUN python -m pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-2.2.5/en_core_web_sm-2.2.5.tar.gz
+WORKDIR /project
+ENTRYPOINT ["python", "workers/worker.py"]

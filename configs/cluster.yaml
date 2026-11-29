@@ -1,0 +1,42 @@
+extends: pilot.yaml
+name: vitaminc_1000_cluster
+judge:
+  device: cuda
+verifiers:
+  minicheck:
+    models:
+      model:
+        device: cuda
+  alignscore:
+    options:
+      device: cuda
+  refchecker:
+    models:
+      extractor:
+        device: cuda
+      checker:
+        device: cuda
+  entities:
+    models:
+      model:
+        device: cpu
+  similarity:
+    models:
+      model:
+        device: cuda
+  qafacteval:
+    options:
+      # Legacy QAFactEval remains on CPU in its own image; no obsolete CUDA requirement.
+      command:
+        - apptainer
+        - exec
+        - --cleanenv
+        - --bind
+        - ${FACTCHECK_PROJECT_ROOT}:/project
+        - --pwd
+        - /project
+        - artifacts/containers/qafacteval.sif
+        - python
+        - workers/worker.py
+      cuda_device: -1
+      container_image_path: artifacts/containers/qafacteval.sif

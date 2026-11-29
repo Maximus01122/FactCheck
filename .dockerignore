@@ -1,0 +1,9 @@
+.git
+.venv
+.venvs
+.cache
+artifacts
+runs
+vendor
+research
+__pycache__
