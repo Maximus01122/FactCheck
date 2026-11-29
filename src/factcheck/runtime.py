@@ -105,7 +105,10 @@ class Store:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, timeout=120)
-        self.db.execute("PRAGMA journal_mode=WAL")
+        # WAL depends on shared memory and is unsuitable across NFS clients.
+        # A rollback journal uses the filesystem's server-backed file locks.
+        self.db.execute("PRAGMA journal_mode=DELETE")
+        self.db.execute("PRAGMA synchronous=FULL")
         self.db.execute("CREATE TABLE IF NOT EXISTS items (key TEXT PRIMARY KEY, payload TEXT NOT NULL)")
 
     def get(self, key):

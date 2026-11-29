@@ -1,10 +1,36 @@
 import sys
+import sqlite3
 
 import pytest
 
 from factcheck.config import ScoreNormalization, VerifierSpec
 from factcheck.schema import Signal
+from factcheck.runtime import Store
 from factcheck.verifiers.base import load_features, save_features, score_examples
+
+
+def test_interrupted_transaction_keeps_committed_results(project):
+    path = project.path("results.sqlite")
+    first = Store(path)
+    first.put("done", {"score": 0.0})
+    first.db.execute("BEGIN")
+    first.db.execute("UPDATE items SET payload=? WHERE key=?", ('{"score":1.0}', "done"))
+    first.db.execute("INSERT INTO items VALUES (?,?)", ("unfinished", '{"score":0.9}'))
+    # Closing an interrupted writer must roll back its entire unfinished transaction.
+    first.close()
+    second = Store(path)
+    try:
+        assert second.get("done") == {"score": 0.0}
+        assert second.get("unfinished") is None
+        reader = sqlite3.connect(path)
+        try:
+            assert (
+                reader.execute("SELECT payload FROM items WHERE key='done'").fetchone()[0] == '{"score":0.0}'
+            )
+        finally:
+            reader.close()
+    finally:
+        second.close()
 
 
 def test_persistent_signal_cache_and_stale_feature_guard(project, example, monkeypatch):

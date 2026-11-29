@@ -9,7 +9,7 @@
 #SBATCH --qos=major_student
 #SBATCH --exclude=worker-8,worker-10
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=32G
+#SBATCH --mem=24G
 
 set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" ]] || { echo 'Use sbatch/srun, never the login node.' >&2; exit 2; }

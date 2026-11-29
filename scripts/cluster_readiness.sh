@@ -7,7 +7,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --partition=minor
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=32G
+#SBATCH --mem=24G
 
 set -euo pipefail
 if [[ -z "${SLURM_JOB_ID:-}" ]]; then
