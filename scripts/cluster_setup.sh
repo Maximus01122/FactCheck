@@ -25,7 +25,7 @@ python_runtime() {
     fi
     runtime="${FACTCHECK_PROJECT_ROOT}/.runtimes/python${version//./}"
     if [[ ! -x "${runtime}/bin/python" ]]; then
-        /opt/micromamba/bin/micromamba create --yes --no-rc -c conda-forge -p "$runtime" "python=$version" pip >&2
+        "${FACTCHECK_MICROMAMBA:-${FACTCHECK_PROJECT_ROOT}/.runtimes/bin/micromamba}" create --yes --no-rc -c conda-forge -p "$runtime" "python=$version" pip >&2
     fi
     printf '%s\n' "${runtime}/bin/python"
 }
