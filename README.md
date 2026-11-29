@@ -6,6 +6,8 @@ Der Pilot vergleicht **Qwen/Qwen3.5-4B allein** mit **demselben Judge und vorab 
 
 Für den angeforderten Pilotstart wird `configs/cluster_pilot_1024.yaml` verwendet. Auf ausdrückliche Nutzerentscheidung erhalten **J0 und JE jeweils 1.024 neue Ausgabetokens** statt des bisherigen Defaults von 384. Modellrevision, Prompt, Datenstichprobe, Labels und sechs Komponenten bleiben festgelegt. Die historischen Zehner-Prüfungen bleiben mit ihrem ursprünglichen Budget erhalten. Die größere Ausgabegrenze wird vor der Auswertung festgelegt, nicht anhand der 1.000 Labels optimiert.
 
+Am 29.11.2026 um 23:35 Uhr (Europe/Berlin) wurde die Kette nach 87 bestandenen Cluster-Tests eingereicht: **J0 `1092024`, fünf GPU-/Hilfssignale `1092025`, QA-Array `1092026`, JE `1092027`**. Der erste bestätigte Status von J0 war PENDING (Priority), die Folgestufen warten auf ihre Abhängigkeiten. Einreichungsbeleg und laufbezogene Protokolle: `artifacts/pilot_launch/20261129T223512Z/`; dort wird `run.json` erstellt, sobald J0 seinen reproduzierbaren Lauf anlegt. Ein eingereichter Auftrag ist noch kein abgeschlossenes wissenschaftliches Ergebnis.
+
 Die Slurm-Regel `major_student` erlaubt einen laufenden Job und eine GPU gleichzeitig; `minor_student_prio` hat keine entsprechende Anzahlbegrenzung. Genutzt werden deshalb getrennte, voneinander abhängige Stufen:
 
 | Stufe | Ressourcen | Abhängigkeit |
