@@ -290,14 +290,62 @@ def run_gpu(work):
     print('GPU_CONTINUATION_COMPLETE',str(compute),flush=True)
 
 
+def activate(work):
+    if json.loads((work/'prepare_report.json').read_text())['status']!='passed':
+        raise RuntimeError('CPU snapshot preparation not passed')
+    if json.loads((ROOT/'artifacts/cluster/gpu_continuation_validation.json').read_text())['status']!='passed':
+        raise RuntimeError('Transport/strict feature-loader validation not passed')
+    state=json.loads((work/'state.json').read_text())
+    if state.get('gpu_job'):
+        raise RuntimeError('An allocation is already registered; inspect it instead of duplicating it')
+    inventory=json.loads(command(['scontrol','show','nodes','--json']).stdout)
+    allowed={'nvidia_rtx_a6000':0,'nvidia_a100-pcie-40gb':1,'nvidia_a40':2,'nvidia_l40s':3,'geforce_rtx_3090':4}
+    choices=[]
+    for node in inventory['nodes']:
+        if 'major' not in node['partitions'] or any(x in node['state'] for x in ('DOWN','NOT_RESPONDING')):continue
+        match=re.search(r'gpu:([^:(),]+):(\d+)',node['gres'])
+        used=re.search(r'gpu:[^:(),]+:(\d+)',node['gres_used'])
+        if not match or match[1] not in allowed:continue
+        free=int(match[2])-(int(used[1]) if used else 0)
+        memory_mib=node['real_memory']-node['alloc_memory']
+        if free>0 and memory_mib>=7*1024 and node['cpus']-node['alloc_cpus']>=4:
+            choices.append((allowed[match[1]],node['name'],match[1],min(24,int(memory_mib//1024))))
+    if not choices:raise RuntimeError('No suitable free GPU plus at least 7 GiB host RAM')
+    _,node,gpu_type,ram_gib=sorted(choices)[0]
+    write_json(work/'capacity_at_activation.json',{'time':timestamp(),'inventory':inventory,'chosen':{'node':node,'GPU_type':gpu_type,'host_RAM_GiB':ram_gib}})
+    args=['sbatch','--parsable','--hold','--partition=major','--qos=major_student','--nodelist='+node,
+        '--gres=gpu:'+gpu_type+':1','--cpus-per-task=4','--mem='+str(ram_gib)+'G','--time=04:00:00',
+        '--open-mode=append','--job-name=fc-gpu-ref-JE','--output='+str(work/'GPU-%j.log'),
+        'operations/gpu_continuation.sh','run','--work',str(work)]
+    allocation=command(args).stdout.strip().split(';')[0]
+    if not allocation.isdecimal():raise RuntimeError('Invalid GPU allocation receipt')
+    state.update(gpu_job=allocation,phase='GPU_queued_held',chosen_node=node,host_RAM_GiB=ram_gib)
+    save_state(work,state)
+    safety=command(['sbatch','--parsable','--partition=minor','--qos=minor_student_prio','--gres=none',
+        '--cpus-per-task=1','--mem=1G','--time=00:05:00','--dependency=afterany:'+allocation,
+        '--job-name=fc-gpu-resume-safety','--output='+str(work/'safety-%j.log'),
+        'operations/gpu_continuation.sh','recover','--work',str(work)]).stdout.strip().split(';')[0]
+    state['safety_job']=safety;save_state(work,state)
+    # Free the single-major-job quota only after both the held GPU job and recovery exist.
+    pause_source('1092089_1',work,state)
+    gpu_job=command(['scontrol','show','job',allocation,'-o']).stdout
+    if (field(gpu_job,'JobName')!='fc-gpu-ref-JE' or not (field(gpu_job,'UserId') or '').endswith('(33284)')
+            or field(gpu_job,'Command')!=str(ROOT/'operations/gpu_continuation.sh')):
+        raise RuntimeError('GPU job ownership changed')
+    command(['scontrol','release',allocation])
+    state['phase']='GPU_allocation_released';save_state(work,state)
+    print(json.dumps({'GPU_job':allocation,'node':node,'RAM_GiB':ram_gib,'safety_job':safety,'CPU_part_1_held_for_major_quota':True}),flush=True)
+
+
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('stage',choices=['prepare','run','recover'])
+    parser.add_argument('stage',choices=['prepare','activate','run','recover'])
     parser.add_argument('--work',required=True)
     args=parser.parse_args();work=Path(args.work)
     if not os.environ.get('SLURM_JOB_ID'):raise SystemExit('Use Slurm; never run model workloads on the login node')
     os.environ['SLURM_CONF']=str(ROOT/'.cache/slurm-client/slurm.conf')
     if args.stage=='prepare':prepare(work)
+    elif args.stage=='activate':activate(work)
     elif args.stage=='recover':recover(work)
     else:
         try:run_gpu(work)
