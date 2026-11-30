@@ -8,6 +8,18 @@ Entities ist mit 1.000/1.000 Fällen abgeschlossen. Bei QAFactEval erwiesen sich
 
 Die GPU-Signalstufe `1092025` wartet derzeit auf Ressourcenzuteilung. JE `1092027` wartet auf diese Stufe und das neue QA-Array `1092055`. Der Gesamtpilot ist noch nicht abgeschlossen. Die folgenden Notizen dokumentieren auch historische Einreichungswerte und frühere Job-IDs.
 
+## Speichertest der GPU-Verifier vor einer Ressourcenänderung
+
+Stand 30.11.2026, etwa 01:17 Uhr (Europe/Berlin): `1092025` wartet mit `Priority`, ohne offene Abhängigkeit. Auf beiden A6000-Knoten sind alle acht GPUs zugeteilt; zusätzlich sind nur rund 0,8 beziehungsweise 14,6 GiB RAM noch zuteilbar. Weniger Host-RAM allein garantiert daher keinen früheren Start. Die bestehende Anforderung bleibt zunächst **24 GiB**.
+
+Der separate Zehner-Test `1092066` auf der freien Quadro RTX 8000 (`worker-2`) scheiterte vor dem Modellladen: Treiber 550.127.05 ist mit der unveränderten CUDA-/PyTorch-Hauptumgebung nicht kompatibel. Das ist **keine gültige RAM-Messung**; daraus wurde keine Reduktion abgeleitet. Treiber und Umgebungen wurden nicht verändert.
+
+**Speichertest `1092067`** ist mit **10 GiB Host-RAM, vier CPUs, einer A6000 und 15 Minuten Laufzeit** eingereiht. Er führt MiniCheck, AlignScore, RefChecker und Similarity nacheinander auf den zehn vorhandenen echten Entwicklungsbeispielen aus. Entities ist bereits vollständig berechnet und wird nicht erneut ausgeführt; QAFactEval läuft separat auf CPU. Der Test verwendet die unveränderte Pilotkonfiguration, Modellrevisionen und BF16-Auswahl der Hauptumgebung, einen eigenen Cache und erfasst Prozess-RSS sowie Job-/Step-Cgroup-Spitzen einschließlich Kindprozessen. Der Test verändert keine Pilot-Signale oder J0-Ergebnisse.
+
+Die nachgelagerte CPU-Prüfung **`1092068`** hängt ausschließlich mit `afterany:1092067` am Test. Sie senkt **nur den noch wartenden Job `1092025` auf 14 GiB**, wenn alle vier Komponenten je zehn gültige Signale liefern, Slurm den Test mit COMPLETED/0:0 bestätigt, A6000/BF16 und das 10-GiB-Limit nachgewiesen sind und eine zum Testjob gehörende Cgroup-Speicherspitze unter dem Limit erfasst wurde. GPU, CPUs und Startkommando des Produktionsjobs müssen weiterhin unverändert sein. Andernfalls bleibt die Anforderung unverändert; ein bereits gestarteter Produktionsjob wird nicht angefasst. 14 GiB enthalten 4 GiB Reserve gegenüber dem getesteten Limit. Ein Zehner-Test garantiert den Speicherbedarf aller 1.000 Beispiele nicht.
+
+Prüfskripte als separat versionierte Ablaufsteuerung: `operations/gpu_verifier_memory_probe.sh`, `operations/assess_gpu_verifier_memory.py` und `operations/cluster_assess_gpu_memory.sh`. Ihre eingereichten Kopien liegen unter `/nfs/data8/fuchs/factcheck-*.{sh,py}`. Testprotokolle liegen unter `artifacts/cluster/gpu-verifier-memory-JOBID.{log,json}`; der Entscheidungsbeleg einschließlich Prüfkriterien, Skript-/Berichtshashes und Vorher-/Nachher-Ressourcen unter `artifacts/pilot_launch/20261129T223512Z/gpu_memory_assessment_JOBID.json`. Zum obigen Prüfzeitpunkt wartet der A6000-Test noch; eine erfolgreiche Messung oder erfolgte RAM-Reduktion wird damit nicht behauptet.
+
 ## Ausführung des 1.000er-Piloten mit 1.024 Ausgabetokens
 
 Für den angeforderten Pilotstart wird `configs/cluster_pilot_1024.yaml` verwendet. Auf ausdrückliche Nutzerentscheidung erhalten **J0 und JE jeweils 1.024 neue Ausgabetokens** statt des bisherigen Defaults von 384. Modellrevision, Prompt, Datenstichprobe, Labels und sechs Komponenten bleiben festgelegt. Die historischen Zehner-Prüfungen bleiben mit ihrem ursprünglichen Budget erhalten. Die größere Ausgabegrenze wird vor der Auswertung festgelegt, nicht anhand der 1.000 Labels optimiert.

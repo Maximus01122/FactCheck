@@ -97,3 +97,12 @@ Die neue Offline-Auswertung wurde auf alle zehn vorhandenen echten Entwicklungsf
 Die Schwellen und Unsicherheitszonen sind explorative feste Konventionen, nicht aus dem Pilottest optimierte oder kalibrierte Konfidenzen. Der zehnteilige Prüfdatensatz ist klein und klassenstratifiziert. Seine Konfliktrate wird nicht auf VitaminC oder andere Benchmarks verallgemeinert; manuell bestätigte Verifier-Korrektheit wurde damit nicht neu erhoben.
 
 Der Recherche-/Entscheidungsstand steht direkt in der README: begründete Kriterien, 34 dokumentierte Kandidaten plus SAFE aus der Protokollsichtung, größere Entscheidungsmatrix, Datensatzvergleich und Literaturregister. Quellenprotokolle unter `docs/literature/` trennen den historischen Leseumfang, die neue Prüfung von 68 Metadaten-/README-URLs und die sechs technisch getesteten Komponenten. Drei Verlagsabrufe blieben gesperrt. RefChecker ist inzwischen mit der EMNLP-2024-Publikation belegt; die ältere offene Peer-Review-Notiz wurde korrigiert.
+
+
+## GPU-Verifier: Speichertest am 30.11.2026
+
+`1092025` ist PENDING/Priority ohne offene Abhängigkeit; sämtliche A6000-GPUs sind zugeteilt. RAM unverändert 24 GiB. Der alternative Test `1092066` auf worker-2 endete FAILED/1:0 nach 58 Sekunden: NVIDIA-Treiber zu alt für die bestehende Hauptumgebung, vor jeglicher Modell-/Speichermessung. Die aus diesem Fehlschlag erzeugte Bewertung hat decision=unchanged.
+
+A6000-Test `1092067`: vier GPU-Komponenten nacheinander, zehn echte vorhandene Entwicklungsfälle, eigener Cache, 10 GiB Host-RAM, 15 Minuten. Folgebewertung `1092068`: nur bei vollständig bestandenem Test und nachgewiesener jobbezogener Cgroup-Spitze Reduktion des weiterhin wartenden `1092025` auf 14 GiB; bei Fehler, OOM, fehlendem Bericht oder bereits laufender Produktion keine Änderung. Sicherheitsprüfungen wurden offline mit synthetischen Bewertungsberichten auf Freigabe bei Erfolg sowie Ablehnung bei OOM, fehlendem Bericht und bereits laufendem Job geprüft; dabei wurden keine Cluster-Kommandos ausgeführt. Diese Logiktests sind kein tatsächlicher Modell-Speichertest.
+
+Zum Dokumentationszeitpunkt sind Test und nachgelagerte Bewertung noch nicht ausgeführt. Der eingefrorene Experimentcode, Konfigurationen, Modellumgebungen, J0-Ergebnisse und laufende QA-Worker werden durch diese zusätzlichen Ablaufdateien nicht geändert.
