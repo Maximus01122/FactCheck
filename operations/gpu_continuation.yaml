@@ -1,0 +1,14 @@
+extends: cpu_fallback.yaml
+name: vitaminc_1000_gpu_continuation
+judge:
+  device: cuda
+  dtype: bfloat16
+verifiers:
+  refchecker:
+    models:
+      extractor:
+        device: cuda
+        dtype: bfloat16
+      checker:
+        device: cuda
+        dtype: bfloat16
