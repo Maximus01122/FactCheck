@@ -79,6 +79,10 @@ def main():
  if not os.environ.get('SLURM_JOB_ID'): raise SystemExit('Submit dispatcher using Slurm')
  os.environ['CUDA_VISIBLE_DEVICES']=''
  if os.getuid()!=UID: raise SystemExit('Wrong user')
+ client_config=ROOT/'.cache/slurm-client/slurm.conf'
+ if not client_config.is_file():
+  raise RuntimeError('Private Slurm client config is missing')
+ os.environ['SLURM_CONF']=str(client_config)
  record=json.loads(ACTIVATION.read_text()) if ACTIVATION.exists() else {'started_at_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'dispatcher_job':os.environ['SLURM_JOB_ID'],'cpu_jobs':{}}
  if record.get('complete'):
   print(json.dumps(record,indent=2),flush=True); return

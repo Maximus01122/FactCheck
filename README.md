@@ -72,6 +72,33 @@ Vorhandene QA-/Entity-Ergebnisse werden erst nach Prüfung von Originalpilot, Da
 
 Belege unter `artifacts/pilot_launch/20261129T223512Z/`: `cpu_deadline_activation.json`, `cpu_fallback_run.json`; der alte Pilot bekommt ausschließlich eine zusätzliche Verweisdatei `cpu_fallback_pointer.json`. Modelle und der eingefrorene Experimentquellcode bleiben unverändert. Die Schutz-/Übernahmeprüfung **1092072** hat reale Entity- und verfügbare QA-Receipts erfolgreich geprüft, methodische Fremdänderungen und falschen Benutzer/Jobnamen/Startbefehl abgelehnt, ohne echte Jobs zu beenden. Beleg: `artifacts/cluster/cpu_fallback_validation.json`.
 
+### CPU-Fortsetzung tatsächlich gestartet am 30.11.2026
+
+Die erste Umschaltung wurde zur Absicherung der Deadline auf **02:13 Uhr** vorgezogen. Dieser erste echte Versuch scheiterte sichtbar vor der Stornierung eines GPU-Auftrags: Auf dem Compute-Knoten war `/etc/slurm/slurm.conf` nicht lesbar. Die Modelltests und simulierten Ablaufprüfungen hatten diesen Scheduler-Clientzugang nicht bewiesen. Der fehlgeschlagene Versuch wurde nicht als erfolgreiche Übergabe gezählt.
+
+Eine private Clientkonfiguration unter `.cache/slurm-client/slurm.conf` (Dateimodus **0600**, nicht in Git) übernimmt nur die für den Account sichtbaren Client-/Controller-/Accounting-Parameter. Authentifizierung bleibt `auth/munge`; Account, Partitionen, QoS und serverseitige Rechte bleiben unverändert. Einmalige Vorbereitung auf dem Login-Knoten, ohne Modellrechnung: `python3 operations/setup_slurm_client.py`. Das Umschaltskript exportiert diesen Pfad über `SLURM_CONF`. Der echte Compute-Test **1092084** konnte einen eigenen Job auslesen und den kleinen eigenen Folgejob **1092085** erfolgreich einreichen. Es wurde kein fremder Job verändert.
+
+Danach wurde ausschließlich der fehlgeschlagene eigene Umschaltauftrag 1092073 erneut eingereiht und freigegeben. **Um 02:20 Uhr** wurde die CPU-Kette vollständig eingereicht. Die vier bekannten eigenen noch wartenden GPU-Aufträge 1092025, 1092027, 1092067 und 1092068 wurden nach Eigentümer-/Namens-/Kommandoprüfung mit Pending-Filter beendet. Die zweite Prüfung 1092074 um 02:40 bleibt idempotent: Eine bereits vollständig eingereichte CPU-Kette wird nicht doppelt gestartet.
+
+| Komponente | Job | Tatsächliche Platzierung / Ressourcen | Bestätigter Start |
+|---|---|---|---|
+| MiniCheck | 1092086 | minor, worker-minor-1; 2 CPUs, 10 GiB, keine GPU | 02:20:32 |
+| Similarity | 1092088 | minor, worker-minor-1; 2 CPUs, 4 GiB, keine GPU | 02:20:32; inzwischen 1.000/1.000 und COMPLETED/0:0 |
+| AlignScore | 1092087 | minor, worker-minor-4; 2 CPUs, 24 GiB, keine GPU | 02:20:32; nach erhaltener Cache-Zwischensicherung zuletzt um 02:25:32 fortgesetzt |
+| RefChecker, Teil 0/2 | 1092089_0 | minor, worker-minor-3; 8 CPUs, 48 GiB, keine GPU | 02:22:32 |
+| RefChecker, Teil 1/2 | 1092089_1 | major, worker-8; 8 CPUs, 48 GiB, **keine GPU** | 02:25:32 |
+| JE | 1092090 | minor; 8 CPUs, 32 GiB, keine GPU | Eingereiht; wartet auf vollständige Verifier- und QA-Ergebnisse |
+
+Die ursprünglich von Slurm im Testmodus gelieferten CPU-Prognosen lagen nach 06:00 Uhr; tatsächliche Ausführung ist deshalb separat anhand von Startzeiten und gespeicherten Ergebnissen geprüft. AlignScore wurde zur Freigabe eines zusammenhängenden Achter-CPU-Platzes kurz umplatziert; 75 bereits gespeicherte Resultate waren vor der ersten Verschiebung konsistent gesichert. Seine konservative RAM-Anforderung wurde auf 24 GiB erhöht. Der noch wartende RefChecker-Teil 1 wurde schließlich auf den freien major-Knoten verschoben. Der laufende Teil 0 blieb bei Startzeit und Restarts unverändert. Beide Array-Teile besitzen weiter getrennte 500er-Aufträge und Caches; die bestehende JE-Abhängigkeit wartet auf das ganze Array.
+
+Nur **ein** eigener Job läuft auf major; er nutzt ausschließlich CPU. Die defekte CUDA-Ausführung von worker-8 wird nicht verwendet. Die ursprünglichen QA-Jobs wurden nicht beendet; fertiggestellte Teile und der unveränderte GPU-J0-Lauf bleiben erhalten. Keine Installation, kein sudo, keine Arbeit auf der verbotenen Partition all und keine Modellrechnung auf dem Login-Knoten.
+
+Der abschließende Startnachweis `overnight_start_audit_20261130.json` ist bestanden: alle fünf CPU-Produzenten vor 03:00 gestartet, echte Scores sämtlicher Komponenten gespeichert, Similarity vollständig, unveränderte 1.000 Beispiele, unveränderte Original-J0-/Pilot-/Entity-Prüfsummen, unveränderter eingefrorener Experimentcode und sämtliche bestehenden QA-Teile weiterhin erfolgreich oder laufend. JE ist korrekt für CPU abhängig von allen ausstehenden Signalen eingereiht. Der Nachweis bestätigt den **Produktionsstart**, nicht den Abschluss des gesamten Piloten.
+
+Neuer CPU-Lauf: `runs/20261130T012009939320Z_vitaminc_1000_cluster_1024_cpu_fallback_pilot_a13f91e3`. Die eigene Konfiguration und die CPU-Methoden-/Ausgabegrenzen sind unverändert gegenüber dem bestandenen CPU-Test. Hardwareänderung gegenüber J0 ist explizit in `baseline_inheritance.json` protokolliert. Ein vollständiger Pilotabschluss wird noch nicht behauptet.
+
+Belege: `cpu_deadline_activation.json`, `cpu_deadline_advanced_20261130.json`, `cpu_alignscore_resource_move_20261130.json` und `cpu_balanced_placement_20261130.json` im Einreichungsordner sowie `artifacts/cluster/slurm_client_validation.json`. Die historischen ursprünglichen Einreichungsressourcen bleiben in den früheren Belegen erhalten.
+
 ## Ausführung des 1.000er-Piloten mit 1.024 Ausgabetokens
 
 Für den angeforderten Pilotstart wird `configs/cluster_pilot_1024.yaml` verwendet. Auf ausdrückliche Nutzerentscheidung erhalten **J0 und JE jeweils 1.024 neue Ausgabetokens** statt des bisherigen Defaults von 384. Modellrevision, Prompt, Datenstichprobe, Labels und sechs Komponenten bleiben festgelegt. Die historischen Zehner-Prüfungen bleiben mit ihrem ursprünglichen Budget erhalten. Die größere Ausgabegrenze wird vor der Auswertung festgelegt, nicht anhand der 1.000 Labels optimiert.

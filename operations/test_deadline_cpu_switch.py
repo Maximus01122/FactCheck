@@ -16,6 +16,9 @@ class DispatcherScenarios(unittest.TestCase):
             root=Path(folder)
             d.ROOT=root; d.FOLDER=root/'launch'; d.FOLDER.mkdir()
             d.ACTIVATION=d.FOLDER/'activation.json'
+            client=root/'.cache/slurm-client/slurm.conf'
+            client.parent.mkdir(parents=True)
+            client.write_text('ClusterName=fixture-only-no-real-commands\n')
             path=root/'artifacts/cluster/cpu-fallback-probe-1092071.json'
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps({'status':'passed','stages':{n:{} for n in ['judge','minicheck','alignscore','refchecker','similarity']}}))
