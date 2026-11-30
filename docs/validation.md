@@ -106,3 +106,14 @@ Der Recherche-/Entscheidungsstand steht direkt in der README: begründete Kriter
 A6000-Test `1092067`: vier GPU-Komponenten nacheinander, zehn echte vorhandene Entwicklungsfälle, eigener Cache, 10 GiB Host-RAM, 15 Minuten. Folgebewertung `1092068`: nur bei vollständig bestandenem Test und nachgewiesener jobbezogener Cgroup-Spitze Reduktion des weiterhin wartenden `1092025` auf 14 GiB; bei Fehler, OOM, fehlendem Bericht oder bereits laufender Produktion keine Änderung. Sicherheitsprüfungen wurden offline mit synthetischen Bewertungsberichten auf Freigabe bei Erfolg sowie Ablehnung bei OOM, fehlendem Bericht und bereits laufendem Job geprüft; dabei wurden keine Cluster-Kommandos ausgeführt. Diese Logiktests sind kein tatsächlicher Modell-Speichertest.
 
 Zum Dokumentationszeitpunkt sind Test und nachgelagerte Bewertung noch nicht ausgeführt. Der eingefrorene Experimentcode, Konfigurationen, Modellumgebungen, J0-Ergebnisse und laufende QA-Worker werden durch diese zusätzlichen Ablaufdateien nicht geändert.
+
+
+## Alle GPU-Typen geprüft und Speichertest geöffnet
+
+Slurm-Inventar 30.11.2026: major 55 GPUs, davon eine Quadro RTX 8000 und eine RTX 4090 frei sowie zwei Blackwell-GPUs auf einem ausgefallenen Knoten; minor 12 GPUs sämtlich belegt. Test 1092069 auf der freien 4090: nvidia-smi erfolgreich, Treiber 580.178.04, Hauptumgebung torch 2.15.0+cu132, CUDA-Initialisierung mit unknown error fehlgeschlagen; FAILED/1:0 nach 31 Sekunden. Dies ist kein bestandener Modell- oder Speichertest.
+
+1092067 bleibt derselbe Testjob, jetzt mit generischer GPU und Ausschluss worker-[1-2,8,10] auf major. Zulässige Knoten: worker-3,4,5,6,7,9 (36 GPUs). Produktionsjob 1092025 unverändert 24 GiB/A6000. Der aktualisierte nachgelagerte Bewerter darf erst nach vollständigem Erfolg samt jobbezogener Speicherspitze auf 14 GiB und den tatsächlich getesteten Typ/Knoten umstellen. Jeweilige Hardwareidentitäten bleiben gespeichert; es wurden keine eingefrorenen Quelldateien, Modelle oder Umgebungen verändert.
+
+Zusätzliche Freigabegates wurden offline geprüft: A100/zugehöriger Knoten zulässig, OOM, fehlender Bericht, bereits laufende Produktion, unbekannter Knoten und falscher Gerätename abgelehnt. Ein GPU-Kandidat ist dadurch noch nicht technisch verifiziert.
+
+Die anschließende Geräte-/Umgebungsdiagnose 1092070 konnte ebenfalls in beiden bestehenden PyTorch-Umgebungen keine CUDA-Operation ausführen. Slurm COMPLETED/0:0 bezeichnet hier die erfolgreich gesammelten Diagnoseinformationen, nicht einen erfolgreichen GPU-Test. Die Ursache bleibt offen; keine Änderung an Treibern, Paketen oder Modellumgebungen.

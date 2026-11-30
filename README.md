@@ -20,6 +20,32 @@ Die nachgelagerte CPU-Prüfung **`1092068`** hängt ausschließlich mit `afteran
 
 Prüfskripte als separat versionierte Ablaufsteuerung: `operations/gpu_verifier_memory_probe.sh`, `operations/assess_gpu_verifier_memory.py` und `operations/cluster_assess_gpu_memory.sh`. Ihre eingereichten Kopien liegen unter `/nfs/data8/fuchs/factcheck-*.{sh,py}`. Testprotokolle liegen unter `artifacts/cluster/gpu-verifier-memory-JOBID.{log,json}`; der Entscheidungsbeleg einschließlich Prüfkriterien, Skript-/Berichtshashes und Vorher-/Nachher-Ressourcen unter `artifacts/pilot_launch/20261129T223512Z/gpu_memory_assessment_JOBID.json`. Zum obigen Prüfzeitpunkt wartet der A6000-Test noch; eine erfolgreiche Messung oder erfolgte RAM-Reduktion wird damit nicht behauptet.
 
+### Prüfung aller GPU-Typen und Öffnung des Speichertests
+
+Aktualisierung 30.11.2026, etwa 01:36 Uhr (Europe/Berlin). Der vollständige Slurm-Bestand umfasst **55 GPUs auf major** und **12 auf minor**. Eine freie Scheduler-Zuteilung belegt noch keine funktionierende CUDA-Ausführung. Die folgenden Werte sind eine Momentaufnahme; Beleg: `artifacts/cluster/gpu_inventory_20261130.json`.
+
+| Partition | GPU-Typ | Bestand | Nicht zugeteilt | Befund |
+|---|---|---:|---:|---|
+| major | Quadro RTX 8000 | 15 | 1 | Freier Platz auf worker-2: Hauptumgebung im Test 1092066 wegen zu altem Treiber nicht ausführbar. |
+| major | RTX 3090 | 8 | 0 | Als weiterer Kandidat für den vollständigen Speichertest freigegeben; noch kein Funktionstest auf diesem Knoten. |
+| major | A100 | 4 | 0 | Als Testkandidat freigegeben; noch kein Funktionstest. |
+| major | RTX A6000 | 16 | 0 | Vorhandene reale Modelltests bestanden; derzeit belegt. |
+| major | A40 | 4 | 0 | Als Testkandidat freigegeben; noch kein Funktionstest. |
+| major | RTX 4090 | 2 | 1 | Erneuter Test 1092069: nvidia-smi erfolgreich, CUDA-Initialisierung in der Hauptumgebung fehlgeschlagen. |
+| major | L40S | 4 | 0 | Als Testkandidat freigegeben; noch kein Funktionstest. |
+| major | Blackwell | 2 | 2 | Knoten worker-10 DOWN/NOT_RESPONDING; keine nutzbaren freien Plätze. |
+| minor | GTX 1080 Ti | 4 | 0 | Alle zugeteilt. |
+| minor | RTX 2080 | 2 | 0 | Alle zugeteilt. |
+| minor | RTX 2080 Ti | 6 | 0 | Alle zugeteilt. |
+
+Am 30.11.2026 um etwa 01:36 Uhr wurde **ausschließlich der wartende Test 1092067** von einer festen A6000-Anforderung auf eine generische GPU mit Ausschluss von worker-1, worker-2, worker-8 und worker-10 umgestellt. Damit sind **36 GPUs auf sechs Knoten** mögliche Testplätze: worker-3 bis worker-7 sowie worker-9. 10 GiB RAM, vier CPUs, 15 Minuten und zehn echte Entwicklungsfälle bleiben gleich. Das öffnet zusätzliche Startmöglichkeiten, garantiert jedoch keinen früheren Start. Die erste erneut abgefragte Startprognose blieb bei 30.11.2026, 23:14:28 Uhr; sie ist unverbindlich.
+
+Die ursprüngliche automatische Bewertungsregel wurde für diese neue Auswahl präzisiert: **1092068 darf 1092025 erst nach vollständig bestandenem Test und den bereits genannten Speichermessungen auf 14 GiB RAM und genau den erfolgreich getesteten GPU-Typ/Knoten umstellen.** Die Zuordnung von GPU-Name und einem der sechs freigegebenen Knoten wird zusätzlich geprüft. Bei einem anderen oder unbekannten Gerät, geänderter Präzision, OOM, fehlender Messung oder bereits laufender Produktion erfolgt keine Änderung. Modelle, festgelegte Revisionen, Prompts, Daten, Bibliotheken und der eingefrorene Experimentcode bleiben unverändert. Die Hardware des Signalproduzenten wird gespeichert; die eingefrorene Konfiguration erlaubt bereits die Übertragung fertiger Features zwischen unterschiedlicher Hardware. JE bleibt auf seiner bisherigen A6000-Anforderung.
+
+Vorher-/Nachher-Beleg: `artifacts/pilot_launch/20261129T223512Z/gpu_alternative_nodes_20261130.json`. Das frühere Bewertungsskript ist im Cluster-Artefaktordner gesichert, der neue Skripthash im Beleg erfasst. Die Freigabelogik wurde ohne Slurm-Mutationen mit einem zulässigen A100-Testbericht sowie mit OOM, fehlendem Bericht, laufender Produktion, unbekanntem Knoten und unpassendem Gerätenamen geprüft. Die weitere Diagnose `1092070` bestätigt den CUDA-Initialisierungsfehler sowohl in der Hauptumgebung (Torch 2.15.0+cu132) als auch in der bestehenden AlignScore-Umgebung (Torch 2.2.2+cu121). Ihre Slurm-Meldung COMPLETED/0:0 bedeutet erfolgreiche Sammlung des Diagnoseberichts, **nicht** erfolgreiche GPU-Ausführung. Die Ursache der Gerätezuordnung wurde damit nicht abschließend geklärt; es wurden keine fremden GPUs ausgewählt, Treiber geändert oder Pakete installiert. `worker-8` bleibt ausgeschlossen. Belege: `artifacts/cluster/gpu-health-1092069.{json,log}` und `gpu-diagnose-1092070.{json,log}`.
+
+Zusätzliche Betriebsskripte: `operations/gpu_health.sh` und `operations/diagnose_4090.sh`. Das sind Ablauf-/Kompatibilitätsprüfungen, keine zusätzlichen Pilotmessungen.
+
 ## Ausführung des 1.000er-Piloten mit 1.024 Ausgabetokens
 
 Für den angeforderten Pilotstart wird `configs/cluster_pilot_1024.yaml` verwendet. Auf ausdrückliche Nutzerentscheidung erhalten **J0 und JE jeweils 1.024 neue Ausgabetokens** statt des bisherigen Defaults von 384. Modellrevision, Prompt, Datenstichprobe, Labels und sechs Komponenten bleiben festgelegt. Die historischen Zehner-Prüfungen bleiben mit ihrem ursprünglichen Budget erhalten. Die größere Ausgabegrenze wird vor der Auswertung festgelegt, nicht anhand der 1.000 Labels optimiert.
