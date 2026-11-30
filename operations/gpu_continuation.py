@@ -311,7 +311,7 @@ def activate(work):
         if free>0 and memory_mib>=7*1024 and node['cpus']-node['alloc_cpus']>=4:
             choices.append((allowed[match[1]],node['name'],match[1],min(24,int(memory_mib//1024))))
     if not choices:raise RuntimeError('No suitable free GPU plus at least 7 GiB host RAM')
-    _,node,gpu_type,ram_gib=sorted(choices)[0]
+    _,node,gpu_type,ram_gib=min(choices,key=lambda x:(x[3]<24,x[0],-x[3],x[1]))
     write_json(work/'capacity_at_activation.json',{'time':timestamp(),'inventory':inventory,'chosen':{'node':node,'GPU_type':gpu_type,'host_RAM_GiB':ram_gib}})
     args=['sbatch','--parsable','--hold','--partition=major','--qos=major_student','--nodelist='+node,
         '--gres=gpu:'+gpu_type+':1','--cpus-per-task=4','--mem='+str(ram_gib)+'G','--time=04:00:00',

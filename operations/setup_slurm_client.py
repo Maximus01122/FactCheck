@@ -10,6 +10,7 @@ import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 KEYS=('ClusterName','SlurmctldPort','AuthType','AuthInfo','PluginDir',
+      'GresTypes','SelectType','SelectTypeParameters',
       'AccountingStorageType','AccountingStorageHost','AccountingStoragePort','AccountingStorageUser')
 
 def main():
