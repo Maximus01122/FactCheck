@@ -1,0 +1,5 @@
+extends: ../configs/cluster_pilot_1024.yaml
+name: vitaminc_1000_cluster_1024_judge_cpu_fallback
+judge:
+  device: cpu
+  dtype: bfloat16

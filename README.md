@@ -46,6 +46,30 @@ Vorher-/Nachher-Beleg: `artifacts/pilot_launch/20261129T223512Z/gpu_alternative_
 
 Zusätzliche Betriebsskripte: `operations/gpu_health.sh` und `operations/diagnose_4090.sh`. Das sind Ablauf-/Kompatibilitätsprüfungen, keine zusätzlichen Pilotmessungen.
 
+### Zeitgesteuerter CPU-Ersatz bis 03:00 Uhr
+
+Am 30.11.2026 wurde ausdrücklich beauftragt, spätestens bis 03:00 Uhr GPU- oder ersatzweise CPU-Berechnungen zu starten. Fremde Jobs dürfen nicht beendet werden. Die technische Scheduler-Freigabe ist kein Beleg eines garantierten Startzeitpunkts; ausreichende Vorlaufzeit und eine zweite Prüfung sind vorgesehen.
+
+Der CPU-Funktionstest **1092071** prüft Qwen und alle vier bislang für GPU vorgesehenen Komponenten auf echten vorhandenen Entwicklungsfällen, in einer eigenen 48-GiB-/8-CPU-Zuteilung auf `minor`, ohne GPU. `operations/cpu_fallback.yaml` ändert ausschließlich Ausführungsgeräte auf CPU und setzt für Qwen, MiniCheck, RefChecker und Similarity **BF16 explizit**, entsprechend ihrer bisherigen effektiven A6000-Präzision. AlignScore bleibt in seiner bestehenden FP32-Umgebung. Gewichte, Revisionen, Prompts, Seeds, Datenauswahl und Ausgabegrenzen bleiben gleich. Die separate Partition `CPU` ist für die dem Account zugewiesenen QoS nicht freigegeben und wird nicht verwendet.
+
+**1092073** ist direkt bei Slurm für **02:25 Uhr Europe/Berlin** eingereicht, **1092074** für **02:40 Uhr** als Wiederholungsprüfung; beide auf `minor`, je eine CPU und 2 GiB RAM, ohne GPU, mit `afterany:1092071`. Damit benötigt die Umschaltentscheidung keine laufende SSH-Verbindung und keinen wachen Laptop. Beide prüfen den vollständig bestandenen CPU-Modelltest, bevor sie Produktionsjobs einreichen. Ein Modelltestfehler bleibt ein sichtbarer Fehler; er wird nicht als Bereitschaft behandelt.
+
+`operations/deadline_cpu_switch.py` prüft vor einer Stornierung **Benutzer-ID 33284, exakten Jobnamen und das erwartete Startkommando** der vier selbst eingereichten Aufträge 1092025, 1092027, 1092067 und 1092068. Die Stornierung erfolgt zusätzlich mit Slurms `--state=PENDING`-Filter. Ein inzwischen gestarteter GPU-Produktionsjob wird weiter ausgeführt. Läuft um 02:25 bereits der GPU-Speichertest, darf er bis zur zweiten Prüfung um 02:40 fertig werden. Andere Job-IDs, alle QA-Aufgaben sowie sämtliche fremden Jobs werden nicht beendet.
+
+| Situation zum Umschaltzeitpunkt | Fortsetzung |
+|---|---|
+| JE läuft bereits auf GPU oder ist abgeschlossen | GPU-Kette bleibt erhalten; kein doppelter CPU-Lauf. |
+| GPU-Verifier laufen bereits oder sind abgeschlossen, JE wartet | GPU-Verifier bleiben erhalten; JE wird auf CPU eingereiht und wartet auf GPU-Signale und noch offene QA-Ergebnisse. |
+| GPU-Verifier warten weiterhin | Eigene noch wartende GPU-Stufen werden beendet; MiniCheck, AlignScore und Similarity werden als eigene CPU-Jobs eingereiht, RefChecker als zwei CPU-Teile zu je 500 Beispielen. JE folgt nach vollständigen Signalen. |
+
+Die CPU-Produzenten nutzen zwei CPUs/10 GiB für MiniCheck und AlignScore, zwei CPUs/4 GiB für Similarity sowie je acht CPUs/48 GiB für die beiden RefChecker-Teile. JE erhält acht CPUs/32 GiB. Alle laufen regulär über Slurm auf `minor`, besitzen getrennte Caches und dürfen bis zu sieben Tage rechnen. Das sind Ressourcenanforderungen, keine Laufzeitprognose. Die Array-Aufgabe wird explizit als Shard-Index weitergegeben.
+
+**Nachvollziehbare neue Fortsetzung statt Änderung des alten Manifests:** Die CPU-Ausführung erhält einen eigenen Lauf mit eigenem Profil-/Konfigurationsfingerabdruck und einer Kopie ihrer Ablaufskripte. Der abgeschlossene originale GPU-J0-Lauf wird mit Prüfsummen als Baseline referenziert, nicht neu berechnet und nicht umetikettiert. Daher ist J0 weiterhin ein GPU-Lauf, JE gegebenenfalls ein CPU-Lauf: gleiche effektive neuronale Präzision, aber andere Hardware/Kernels. Diese Abweichung wird in `baseline_inheritance.json` und nach Abschluss in `comparison.json` ausgewiesen; numerische Identität wird nicht behauptet.
+
+Vorhandene QA-/Entity-Ergebnisse werden erst nach Prüfung von Originalpilot, Daten-/Receipt-Prüfsummen, exakten Beispiel-IDs, Eingabehashes und unveränderter Produzentenidentität in die neue Fortsetzung übernommen. Die Originaldateien bleiben unverändert; neue Transportbelege verweisen auf die Originalbelege, deren exakte Kopien separat aufbewahrt werden. Bei bereits laufenden GPU-Verifiern bleibt deren Spezifikation unverändert; nur der Judge wechselt über `operations/judge_only_cpu_fallback.yaml` auf CPU. Kein Modell wird während eines laufenden Verifier-Teils zwischen Geräten gewechselt.
+
+Belege unter `artifacts/pilot_launch/20261129T223512Z/`: `cpu_deadline_activation.json`, `cpu_fallback_run.json`; der alte Pilot bekommt ausschließlich eine zusätzliche Verweisdatei `cpu_fallback_pointer.json`. Modelle und der eingefrorene Experimentquellcode bleiben unverändert. Die Schutz-/Übernahmeprüfung **1092072** hat reale Entity- und verfügbare QA-Receipts erfolgreich geprüft, methodische Fremdänderungen und falschen Benutzer/Jobnamen/Startbefehl abgelehnt, ohne echte Jobs zu beenden. Beleg: `artifacts/cluster/cpu_fallback_validation.json`.
+
 ## Ausführung des 1.000er-Piloten mit 1.024 Ausgabetokens
 
 Für den angeforderten Pilotstart wird `configs/cluster_pilot_1024.yaml` verwendet. Auf ausdrückliche Nutzerentscheidung erhalten **J0 und JE jeweils 1.024 neue Ausgabetokens** statt des bisherigen Defaults von 384. Modellrevision, Prompt, Datenstichprobe, Labels und sechs Komponenten bleiben festgelegt. Die historischen Zehner-Prüfungen bleiben mit ihrem ursprünglichen Budget erhalten. Die größere Ausgabegrenze wird vor der Auswertung festgelegt, nicht anhand der 1.000 Labels optimiert.

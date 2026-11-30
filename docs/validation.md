@@ -117,3 +117,12 @@ Slurm-Inventar 30.11.2026: major 55 GPUs, davon eine Quadro RTX 8000 und eine RT
 Zusätzliche Freigabegates wurden offline geprüft: A100/zugehöriger Knoten zulässig, OOM, fehlender Bericht, bereits laufende Produktion, unbekannter Knoten und falscher Gerätename abgelehnt. Ein GPU-Kandidat ist dadurch noch nicht technisch verifiziert.
 
 Die anschließende Geräte-/Umgebungsdiagnose 1092070 konnte ebenfalls in beiden bestehenden PyTorch-Umgebungen keine CUDA-Operation ausführen. Slurm COMPLETED/0:0 bezeichnet hier die erfolgreich gesammelten Diagnoseinformationen, nicht einen erfolgreichen GPU-Test. Die Ursache bleibt offen; keine Änderung an Treibern, Paketen oder Modellumgebungen.
+
+
+## CPU-Fortsetzung und serverseitige Deadline
+
+CPU-Modelltest 1092071: eigene 48-GiB-/8-CPU-Zuteilung, keine GPU, BF16 für Hauptmodelle wie zuvor effektiv auf A6000. Qwen, MiniCheck und AlignScore waren beim Einrichten der Umschaltaufträge bereits erfolgreich, RefChecker/Similarity noch im Test; ein voller Erfolg wird erst durch den endgültigen JSON-Bericht belegt.
+
+Metadaten-/Sicherheitstest 1092072 bestanden: Originalkonfiguration versus volle CPU-/Judge-CPU-Konfiguration methodisch äquivalent bis auf Geräte/Präzisionsangabe/Laufname; Seed-/Promptänderungen werden abgelehnt. Reale vorhandene Entity- und QA-Teile lassen sich mit unveränderter Produzentenidentität, Prüfsummen und explizitem Herkunftsbeleg transportieren. Falsche Benutzer-ID, Jobname und Startkommando werden abgelehnt. Keine echten Jobs wurden in diesem Test beendet.
+
+Serverseitige Umschaltaufträge 1092073 (02:25) und 1092074 (02:40), Europe/Berlin, reguläre minor-QoS ohne GPU. Vor einer CPU-Aktivierung ist der abgeschlossene CPU-Modelltest erforderlich. Ausschließlich bekannte eigene noch wartende GPU-Aufträge werden mit zusätzlichem Pending-Filter storniert. CPU-Fortsetzung erhält eigenen Lauf; originale J0-Ausgaben und QA-Ergebnisse bleiben erhalten. Der Hardwareunterschied GPU-J0/CPU-JE wird ausdrücklich protokolliert.

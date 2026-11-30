@@ -1,0 +1,27 @@
+extends: ../configs/cluster_pilot_1024.yaml
+name: vitaminc_1000_cluster_1024_cpu_fallback
+judge:
+  device: cpu
+  dtype: bfloat16
+verifiers:
+  minicheck:
+    models:
+      model:
+        device: cpu
+        dtype: bfloat16
+  alignscore:
+    options:
+      device: cpu
+  refchecker:
+    models:
+      extractor:
+        device: cpu
+        dtype: bfloat16
+      checker:
+        device: cpu
+        dtype: bfloat16
+  similarity:
+    models:
+      model:
+        device: cpu
+        dtype: bfloat16
