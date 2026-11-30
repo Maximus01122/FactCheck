@@ -4,9 +4,9 @@ Der Pilot vergleicht **Qwen/Qwen3.5-4B allein** mit **demselben Judge und vorab 
 
 **Prüfstand 30.11.2026:** J0 `1092024` ist erfolgreich abgeschlossen (COMPLETED, 0:0, 57:15 Minuten, 1.000/1.000 gespeicherte Antworten). Accuracy einschließlich Formatfehlern: **0,772**; Macro-F1: **0,740617**; Balanced Accuracy: **0,729101**; gültiges JSON einschließlich Schema: **998/1.000**. Die zwei Fehler sind ungültige Steuerzeichen in JSON-Zeichenketten bei 70 beziehungsweise 92 Ausgabetokens, keine Tokenlimit-Abbrüche. Alle Originalantworten bleiben erhalten. Eine lokale Ergebniskopie liegt unter `artifacts/pilot_launch/20261129T223512Z/J0_completed/`.
 
-Entities ist mit 1.000/1.000 Fällen abgeschlossen. Bei QAFactEval erwiesen sich die ursprünglich angesetzten **8 GiB pro Aufgabe als unzureichend**: Sechs Teile endeten mit OUT_OF_MEMORY; die beiden übrigen wurden zur kontrollierten Wiederaufnahme beendet. 40 bereits gespeicherte QA-Signale wurden konsistent gesichert, die ursprünglichen Cache-Dateien bleiben erhalten. Nach einem zusätzlichen, vor dem Modellstart behobenen Einreichungsverzeichnis-Fehler (`1092047`) laufen seit 30.11.2026 etwa 00:55 Uhr alle acht QA-Teile unter **Array `1092055` mit je 24 GiB und zwei CPUs**. Die unveränderten CPU-Startdateien werden weiterverwendet; es wurden nur Scheduler-Ressourcen und Abhängigkeiten angepasst. Cache-Einträge werden bei identischer Produzentenidentität wiederverwendet; andere Hardware-/Umgebungsidentitäten können eine Neuberechnung auslösen. Der vollständige J0-Run und das Entity-Ergebnis blieben per SHA-256-Vergleich unverändert. Beleg: `qa_memory_retry_20261129T235552863914Z.json` im Einreichungsordner.
+Historischer Stand vor der CPU-Fortsetzung: Entities war mit 1.000/1.000 Fällen abgeschlossen. Bei QAFactEval erwiesen sich die ursprünglich angesetzten **8 GiB pro Aufgabe als unzureichend**: Sechs Teile endeten mit OUT_OF_MEMORY; die beiden übrigen wurden zur kontrollierten Wiederaufnahme beendet. 40 bereits gespeicherte QA-Signale wurden konsistent gesichert, die ursprünglichen Cache-Dateien bleiben erhalten. Nach einem zusätzlichen, vor dem Modellstart behobenen Einreichungsverzeichnis-Fehler (`1092047`) laufen seit 30.11.2026 etwa 00:55 Uhr alle acht QA-Teile unter **Array `1092055` mit je 24 GiB und zwei CPUs**. Die unveränderten CPU-Startdateien werden weiterverwendet; es wurden nur Scheduler-Ressourcen und Abhängigkeiten angepasst. Cache-Einträge werden bei identischer Produzentenidentität wiederverwendet; andere Hardware-/Umgebungsidentitäten können eine Neuberechnung auslösen. Der vollständige J0-Run und das Entity-Ergebnis blieben per SHA-256-Vergleich unverändert. Beleg: `qa_memory_retry_20261129T235552863914Z.json` im Einreichungsordner.
 
-Die GPU-Signalstufe `1092025` wartet derzeit auf Ressourcenzuteilung. JE `1092027` wartet auf diese Stufe und das neue QA-Array `1092055`. Der Gesamtpilot ist noch nicht abgeschlossen. Die folgenden Notizen dokumentieren auch historische Einreichungswerte und frühere Job-IDs.
+**Aktueller Stand 30.11.2026, 11:23 Uhr (Europe/Berlin):** Alle sechs Verifier/Signale sind für sämtliche 1.000 Eingaben fertig berechnet. RefChecker übernimmt 697 unveränderte CPU-Ergebnisse und ergänzt 303 Ergebnisse auf einer tatsächlich getesteten RTX A6000. JE läuft als Teil von **Job `1092127` auf worker-5**; 82 Antworten waren zum Prüfzeitpunkt gespeichert. J0 bleibt unverändert. Die alten CPU-RefChecker-Aufträge und der noch wartende CPU-JE wurden erst nach vollständiger Featurevalidierung beendet. Der Gesamtpilot ist noch nicht abgeschlossen. Die folgenden Abschnitte dokumentieren historische Ressourcenentscheidungen und frühere Job-IDs.
 
 ## Speichertest der GPU-Verifier vor einer Ressourcenänderung
 
@@ -99,7 +99,7 @@ Neuer CPU-Lauf: `runs/20261130T012009939320Z_vitaminc_1000_cluster_1024_cpu_fall
 
 Belege: `cpu_deadline_activation.json`, `cpu_deadline_advanced_20261130.json`, `cpu_alignscore_resource_move_20261130.json` und `cpu_balanced_placement_20261130.json` im Einreichungsordner sowie `artifacts/cluster/slurm_client_validation.json`. Die historischen ursprünglichen Einreichungsressourcen bleiben in den früheren Belegen erhalten.
 
-### Vorbereitete GPU-Fortsetzung mit erhaltenen CPU-Ergebnissen
+### GPU-Fortsetzung mit erhaltenen CPU-Ergebnissen
 
 Am 30.11.2026 wurde nachträglich beauftragt, verbleibende RefChecker-Beispiele und JE auf einer geeigneten freien GPU auszuführen und sämtliche bisherigen Ergebnisse zu erhalten. Eine freie A6000 auf worker-5 hat zum Prüfzeitpunkt nur rund 7,7 GiB noch zuteilbaren Host-RAM. Ein echter GPU-/Speichertest unter 7 GiB ist deshalb Voraussetzung; die folgende Steuerung allein behauptet noch keinen erfolgreichen GPU-Wechsel.
 
@@ -111,7 +111,29 @@ Da die bisherige Feature-Schnittstelle pro Verifier eine einheitliche Ausführun
 
 Die GPU-Steuerung testet zunächst CUDA/BF16, RefChecker und Qwen mit echten Eingaben. Erst nach Erfolg wird der weitere eigene CPU-Produzent angehalten, abschließend gesichert und der Rest berechnet. Anschließend folgt JE **in derselben GPU-Zuteilung**, damit zwischen RefChecker und Judge kein zweiter freier GPU-Platz nötig wird. Alte CPU-Jobs werden erst nach vollständig validierter Ersatz-Featurekopie aus der Warteschlange genommen. Bei einem Fehler vor fertigen Ersatzfeatures werden ausschließlich die von dieser Migration angehaltenen eigenen CPU-Aufträge wieder freigegeben. Sämtliche Änderungen prüfen UID 33284, erwarteten Jobnamen und Startkommando. Ein zusätzlicher CPU-Nachlauf kann auch nach hartem GPU-Abbruch angehaltene CPU-Aufträge wiederherstellen.
 
-Methoden-/Transportcode: `operations/gpu_continuation_data.py`; Tests: `operations/test_gpu_continuation_data.py` und `operations/gpu_continuation_validate.sh`. Sechs Tests prüfen unveränderte CPU-Payloads, Produzenten-/Eingabezuordnung, Abweisung von Überschreibungen und vollständige Abdeckung. Der gesonderte CPU-Metadatentest prüft die Replay-Schnittstelle gegen den ursprünglichen Feature-Loader, ohne Modellinferenz. Tatsächlicher GPU-Test, konkrete Zuteilung und CPU-/GPU-Zahlen werden erst anhand der Laufbelege ergänzt.
+Methoden-/Transportcode: `operations/gpu_continuation_data.py`; Tests: `operations/test_gpu_continuation_data.py` und `operations/gpu_continuation_validate.sh`. Sechs Tests prüfen unveränderte CPU-Payloads, Produzenten-/Eingabezuordnung, Abweisung von Überschreibungen und vollständige Abdeckung. Der gesonderte CPU-Metadatentest prüft die Replay-Schnittstelle gegen den ursprünglichen Feature-Loader, ohne Modellinferenz. Der tatsächliche GPU-Wechsel und die Produktionszahlen sind nachfolgend anhand der Laufbelege dokumentiert.
+
+### Erfolgreicher GPU-Wechsel am 30.11.2026
+
+Job **1092127**, major/major_student, erhielt eine **RTX A6000 auf worker-5**, vier CPUs und 7 GiB Host-RAM. CUDA/BF16, RefChecker auf zwei echten Eingaben und Qwen auf einem echten JE-Prompt wurden vor der Übernahme erfolgreich ausgeführt; Qwen lieferte gültiges JSON. Der Test meldete rund 14,31 GiB maximal belegten GPU-Tensorspeicher und 6,98 GiB historischen Prozess-RSS. Letzteres ist keine separat erfasste Cgroup-Obergrenze. Der vollständige RefChecker-Restlauf ist anschließend unter derselben Zuteilung erfolgreich abgeschlossen worden.
+
+| Bestandteil | Tatsächlich verwendete Ergebnisse |
+|---|---:|
+| Bereits gespeicherte CPU-RefChecker-Ausgaben, vollständig unverändert | 697 |
+| Auf GPU ergänzte RefChecker-Ausgaben | 303 |
+| Vollständige Beispiele mit allen sechs Signalen | 1.000 |
+| JE auf GPU, gespeicherte Antworten am 30.11. um 11:23 Uhr | 82 / 1.000 |
+
+Der GPU-Diagnosecache enthält zusätzlich ein Vergleichsergebnis für einen bereits auf CPU bearbeiteten Fall. Dieses ersetzt **keine** CPU-Ausgabe und zählt nicht zu den 303 neuen Produktionsergebnissen. Entities und QAFactEval behalten regulär fehlende Scores bei: 52 Entity-Fälle ohne extrahierbare Entitäten und 24 QA-Fälle ohne verwendbare Fragen bleiben ausdrücklich `missing`, nicht künstlich 0.
+
+Die Erhaltungsprüfung hat sämtliche 15 Prüfungen bestanden: exakte IDs und Eingabehashes, unveränderte Original-J0-Dateien, Original-CPU-RefChecker-Payloads, tatsächliche Produzenten aller 1.000 RefChecker-Ausgaben, sämtliche 5.000 Ausgaben der übrigen fünf Signale, Feature-/Registerprüfsummen und eingefrorener Experimentquellcode. Qwen verwendet weiterhin denselben Checkpoint, BF16, Prompt und maximal 1.024 neue Tokens. Die Hardwareherkunft wird je RefChecker-Beispiel dokumentiert; numerische CPU-/GPU-Gleichheit wird nicht behauptet.
+
+Die bisherigen Cache-Dateien, konsistenten SQLite-Sicherungen und J0-Ergebnisse bleiben erhalten. Die beiden angehaltenen alten RefChecker-CPU-Aufträge und der noch wartende CPU-JE wurden erst nach erfolgreicher Prüfung der vollständigen Ersatzfeatures mit Eigentümer-/Namens-/Kommandoprüfung beendet. JE läuft danach in derselben GPU-Zuteilung weiter und speichert jede abgeschlossene Antwort transaktional. Ein Abbruch von JE erfordert keine erneute Verifier-Berechnung.
+
+Belege auf dem Cluster unter `artifacts/pilot_launch/20261129T223512Z/gpu_resume_20261130/`: `gpu_smoke.json`, `final-cpu-snapshot.json`, `final-cpu-rows.jsonl`, `preservation_audit.json`, `state.json` und `GPU-1092127.log`. `gpu_continuation_run.json` im übergeordneten Einreichungsordner verweist auf die aktive Fortsetzung; der CPU-Lauf enthält zusätzlich `gpu_continuation_pointer.json`.
+
+- GPU-Fortsetzung: `runs/20261130T100451085953Z_vitaminc_1000_gpu_continuation_gpu_continuation_fcc2463d` mit `producer_ledger.json`, `JE_config.json` und vollständiger Featurekopie.
+- JE-Lauf: `runs/20261130T101739917084Z_vitaminc_1000_gpu_continuation_JE_frozen_mixed_producers_evaluate_0a7e95e9` mit laufend ergänzter `predictions.sqlite`.
 
 ## Ausführung des 1.000er-Piloten mit 1.024 Ausgabetokens
 
