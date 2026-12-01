@@ -330,7 +330,9 @@ def make_markdown(result):
               "in jedem Fold auf anderen Dev-Quellgruppen bestimmt. TPR und TNR verwenden verfügbare "
               "Entscheidungen. Coverage zeigt, für welchen Anteil eine Entscheidung vorliegt.\n",
               "MeetingBank enthält nur fünf Quellgruppen. Die Zahlen dienen der explorativen "
-              "Auswahl. Korrelation und Konflikte werden auf jeweils gemeinsam verfügbaren Signalen berechnet.\n"]
+              "Auswahl. Korrelation und Konflikte werden auf jeweils gemeinsam verfügbaren Signalen berechnet.\n",
+              "Die Zeitmessung umfasst verzögertes Modellladen im ersten Aufruf. Worker-Start vor "
+              "der Messung und Slurm-Wartezeit gehen nicht ein. Hardware kann sich unterscheiden.\n"]
     def table(headers, rows):
         chunks.append("| " + " | ".join(headers) + " |\n| " + " | ".join(["---"]*len(headers)) + " |")
         chunks.extend("| " + " | ".join(map(table_cell, row)) + " |" for row in rows)
@@ -392,7 +394,8 @@ def main():
                 "threshold_rule": "train-fold max balanced accuracy; ties prefer similar TPR/TNR, then higher threshold",
                 "regression_rule": "same grouped folds; train-fold median imputation + missing indicators + scaling; L2 logistic C=1",
                 "default_rate_denominator": "available verifier decisions; coverage and rates counting abstentions as failures provided",
-                "timing": "per-example signal scoring time; excludes initialization, not same hardware",
+                "timing": "per-example score time as recorded by runner; includes lazy initialization, excludes eager "
+                          "worker startup and Slurm wait; hardware may differ",
                 "seed": SEED}
     predictions, thresholds = [], {}
     for dataset in DATASETS:
