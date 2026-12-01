@@ -1,6 +1,6 @@
 # FactCheck: VitaminC-Pilot
 
-Der Pilot vergleicht **Qwen/Qwen3.5-4B allein** mit **demselben Judge und vorab berechneten Verifier-Signalen**. Eingabe ist jeweils genau ein Claim und sein Source-Text. Die Referenz ist das unveränderte VitaminC-Label: `SUPPORTS`, `REFUTES` oder `NOT ENOUGH INFO`.
+Der VitaminC-Pilot vergleicht **Qwen/Qwen3.5-4B allein** mit **demselben Judge und vorab berechneten Verifier-Signalen**. Eingabe ist jeweils genau ein Claim und sein Source-Text. Die Referenz ist das unveränderte VitaminC-Label: `SUPPORTS`, `REFUTES` oder `NOT ENOUGH INFO`.
 
 **Prüfstand 30.11.2026:** J0 `1092024` ist erfolgreich abgeschlossen (COMPLETED, 0:0, 57:15 Minuten, 1.000/1.000 gespeicherte Antworten). Accuracy einschließlich Formatfehlern: **0,772**; Macro-F1: **0,740617**; Balanced Accuracy: **0,729101**; gültiges JSON einschließlich Schema: **998/1.000**. Die zwei Fehler sind ungültige Steuerzeichen in JSON-Zeichenketten bei 70 beziehungsweise 92 Ausgabetokens, keine Tokenlimit-Abbrüche. Alle Originalantworten bleiben erhalten. Eine lokale Ergebniskopie liegt unter `artifacts/pilot_launch/20261129T223512Z/J0_completed/`.
 
@@ -263,7 +263,7 @@ Das Ensemble soll mehrere begründete Prüfbeiträge enthalten, muss aber nicht 
 
 Geprüft werden: (D1) vorhandenes Claim/Zieltext–Source-Paar, (D2) Übereinstimmung zwischen Labeldefinition und tatsächlich sichtbarer Evidenz, (D3) verfügbare Labels und Granularität, (D4) getrennte Trainings-/Entwicklungs-/Testdaten, (D5) Umfang und tatsächliche Zieltextlänge, (D6) Herkunft, Versionen und Überschneidungen sowie (D7) dokumentierte Nutzungsmöglichkeiten. Eine lange Source ist kein Nachweis einer langen Antwort. Referenzlabels eines Benchmarks werden nicht aus Verifier-Mehrheiten erzeugt.
 
-Die Größen sind Literatur-/Autorenrelease-Angaben, keine neue Vollzählung sämtlicher Ressourcen. Datenfilter und Einheiten sind genannt. Der Code verarbeitet aktuell weiterhin **nur VitaminC**; vorgemerkte Benchmarks sind keine bereits implementierten Adapter.
+Die Größen sind Literatur-/Autorenrelease-Angaben, keine neue Vollzählung sämtlicher Ressourcen. Datenfilter und Einheiten sind genannt. Die Dreiklassen-Pipeline arbeitet mit **VitaminC**. Für die Verifier-Auswahl gibt es eine separate, binär gelabelte LLM-AggreFact-Dev-Stichprobe.
 
 | Datensatz / Originalquelle | Labels / Einheit / Umfang | SFT und DPO | Ergebnis nach den Kriterien |
 |---|---|---|---|
@@ -272,7 +272,7 @@ Die Größen sind Literatur-/Autorenrelease-Angaben, keine neue Vollzählung sä
 | [SciFact, Wadden et al., EMNLP 2020](https://aclanthology.org/2020.emnlp-main.609/) / [Autoren-Paarfassung](https://huggingface.co/datasets/allenai/scifact_entailment) | Original 1.409 Claims; Pair-Release 919 Train / **340 Validation-Paare** mit Abstract und Verdict. | Technisch möglich, hier als spätere Transferprüfung zurückhalten. | Vorgemerkt: andere Domäne, drei Klassen. 340 Paare sind nicht 340 unabhängige Claims; Autoren-Validation als eigener externer Test nur ohne Tuning. |
 | [TRUE, Honovich et al., NAACL 2022](https://aclanthology.org/2022.naacl-main.287/) | Elf standardisierte Teilmengen; binär konsistent/inkonsistent. Rund 105.000 Zeilen als Summe der in Paper-Tabelle 2 genannten Auswertungspools, kein einheitlicher Train-Split. | Die für Evaluation reservierten Teilmengen nicht zum Fine-Tuning verwenden. | Gezielte spätere Teilmengen, kein pauschaler zusätzlicher unabhängiger Benchmark: TRUE-VitaminC stammt aus **VitaminC-Dev**. |
 | [SummaC Benchmark, Laban et al., TACL 2022](https://aclanthology.org/2022.tacl-1.10/) | Sechs Dokument–Summary-Sammlungen, binär; Paper-Tabelle 1: **5.617 Val / 5.212 Test**. | Benchmark hat Val/Test; native separate Trainingsressourcen einzelner Komponenten gesondert betrachten. Keine fertigen Judge-DPO-Paare. | Vorgemerkt: vollständige mehrsätzige Texte. FRANK-Test 1.575 + SummEval-Test 850 nach Paperfassung als geplante spätere Auswahl. Aufbereitungs-/Labelversion pinnen. |
-| [LLM-AggreFact / MiniCheck, Tang et al., EMNLP 2024](https://aclanthology.org/2024.emnlp-main.499/) / [Autorenrelease](https://huggingface.co/datasets/lytang/LLM-AggreFact) | Binär supported/not supported; aktualisierte Elf-Quellen-Fassung 30.420 Dev / 29.320 Test. | Herausgeber untersagen Pretraining/Fine-Tuning dieser Benchmarkdaten, also auch DPO. | Optionale spätere Evaluation modellgenerierter Claims. Keine REFUTES/NEI-Trennung; Überschneidungen mit anderen Sammlungen prüfen. |
+| [LLM-AggreFact / MiniCheck, Tang et al., EMNLP 2024](https://aclanthology.org/2024.emnlp-main.499/) / [Autorenrelease](https://huggingface.co/datasets/lytang/LLM-AggreFact) | Binär supported/not supported; aktualisierte Elf-Quellen-Fassung 30.420 Dev / 29.320 Test. | Herausgeber untersagen Pretraining/Fine-Tuning dieser Benchmarkdaten, also auch DPO. | **Gewählt für die Verifier-Auswahl:** ClaimVerify und TofuEval-MeetingBank aus Dev. Binäre Unterstützung; Auswertung getrennt nach Teilbenchmark. |
 | [TrueTeacher, Gekhman et al., EMNLP 2023](https://aclanthology.org/2023.emnlp-main.127/) / [Daten](https://huggingface.co/datasets/google/trueteacher) | Rund 1,4 Mio. modellgenerierte Zusammenfassungen, automatisch binär annotiert; Artikel über CNN/DM-ID ergänzen. | Für ein binäres Trainingsziel geeignet; negatives Label nicht beliebig REFUTES oder NEI zuordnen. Judge-DPO-Paare extra erzeugen. | Spätere Trainingsoption für eine erweiterte Textbewertung; aktuell nicht nötig und kein menschlich annotierter Ersatz für den Abschlusstest. |
 | [RAGTruth, Niu et al., ACL 2024](https://aclanthology.org/2024.acl-long.585/) | RAG-Antworten mit Halluzinationsspans, native Aufgabe breiter als Einzelclaim-Verifikation. Historischer eigener Audit: 17.790 Rohantworten; Filterstand im Audit. | Nach gesonderter Konversion möglich; entspricht nicht unverändert unserem Dreiklassenziel. | Auf Nutzerentscheidung durch VitaminC ersetzt. Grund ist Aufgabenpassung, nicht behauptete generelle Ungeeignetheit oder schlechte Qualität. |
 | [TofuEval, Tang et al., NAACL 2024](https://aclanthology.org/2024.naacl-long.251/) | Dialogzusammenfassungen mit Satzannotation; historischer Audit rekonstruierte 1.776 gültige Antworten aus 100 Quellen, einschließlich Model-Extra. | Erst nach geprüfter Satz-/Antwortaggregation; keine fertigen DPO-Ziele. | Zurückgestellt: frühere Anforderung ≥8 Sätze und ≥200 Wörter ergab **0 Fälle**. Das ist keine Aussage gegen eine spätere Kurztext-/Claim-Verwendung. |
@@ -289,16 +289,74 @@ Auf VitaminC und SciFact bleiben die drei Klassen erhalten. Für binäre TRUE-/S
 | Status | Festlegung | Grund |
 |---|---|---|
 | Aktiv | VitaminC-only, 1.000 reale Testpaare; J0 und JE; drei unveränderte Labels | Vom Nutzer festgelegt; direkte Claim–Source-Prüfung und Trennung von Widerspruch/fehlender Evidenz. |
-| Aktiv | Qwen3.5-4B; sechs festgelegte Verifier/Hilfssignale; Originalcheckpoints, getrennte Umgebungen | Konkrete reproduzierbare Pilotimplementierung; kein nachgewiesen optimales Ensemble. |
+| VitaminC-Pilot | Qwen3.5-4B; sechs festgelegte Verifier/Hilfssignale; Originalcheckpoints, getrennte Umgebungen | Konkrete reproduzierbare Pilotimplementierung; kein nachgewiesen optimales Ensemble. |
 | Aktiv | Gleiche Evidenz, gleicher Judge und Generierungsparameter; ausschließlich finale Scores + Skala im Prompt | Signalzugabe als beabsichtigte Variation; keine Verfahrens-/Stärkenbeschreibungen oder Goldlabels in der Eingabe. |
 | Aktiv | Rohwerte unverändert speichern; QAFactEval nur für den Prompt fest mit clip(raw/5,0,1) skalieren; missing = null | Interpretierbarer Eingang ohne aus Testdaten geschätzte Skalierung; echte 0 bleibt 0. |
 | Neu implementiert | Konfliktanalyse der realen Signale; primär MiniCheck/AlignScore; keine künstlichen Scoreänderungen | Natürliche Uneinigkeit messen, nicht voraussetzen; Hilfssignale sind keine Gegenstimmen. |
+| Aktiv für neue Judge-Läufe | Qwen3.5-9B, eigenes Profil und feste Modellrevision | J0 und JE eines neuen Vergleichs verwenden denselben 9B-Checkpoint. |
 | Planungsbudget, noch nicht als Datensatz angelegt | RQ1: 2.000 VitaminC-Dev-Fälle zur Entwicklung, 5.000 reservierte reale Testfälle; drei Prompts J0 / Scores / Scores+Skala bei festen Gewichten | Zusatznutzen der Signale und der Skaleninformation getrennt untersuchen. |
 | Planungsbudget, noch nicht trainiert | RQ2: zunächst 10.000 reale Train-Fälle, dieselben Dev-Daten und derselbe finale Test; Base gegen SFT | Trainierte Kompetenz bei konstanten Testfällen prüfen. Zusätzliche strukturierte Semantik-/Beurteilungsziele fehlen in nativen Benchmarks und müssen aufbereitet werden. |
 | Spätere reservierte Optionen | SciFact und SummaC-FRANK/SummEval; ggf. anderer TRUE-Bestandteil wie DialFact für Transfer/RQ4 | Andere Domäne/Textart; zunächst kein Tuning auf diesen Fällen. Keine pauschale lange-Antwort-Garantie. |
 | Später | DPO in RQ3; Präferenzpaare aus zulässigem Trainingspool mit identischem Prompt und zwei Judge-Antworten | Kontrastive VitaminC-Evidenzpaare sind noch keine DPO-Paare; Präferenzen nicht aus Verifier-Mehrheiten erfinden. |
 
 Der finale gemeinsame RQ1-/RQ2-Test wird erst nach Abschluss aller betreffenden Prompt-/Trainingsentscheidungen ausgewertet. Die 1.000 Pilotfälle und ihre Artikel dienen anschließend nicht als unberührter Abschlusstest. Fehlerarten und Konfliktrate auf einem untersuchten Piloten dürfen die Entwicklungsarbeit informieren, aber nicht als final bestätigter Effekt ausgegeben werden. Die aktuelle Pilotkonfiguration bereitet die vorgeschlagenen Train-/Dev-/Final-Splits noch nicht vor.
+
+### Auswahl-Split für das Verifier-Profiling
+
+Der Auswahl-Split verwendet ausschließlich die Datei `data/dev-00000-of-00001.parquet` aus der LLM-AggreFact-Revision `981dfd0bd8e58e7238a9ab92b2e6ea44bce918e4`. ClaimVerify enthält Claims aus suchgestützter Antwortgenerierung. TofuEval-MeetingBank enthält Aussagen aus Meeting-Zusammenfassungen und die zugehörigen Transkripte. Beide Mengen werden separat ausgewertet. Das native Goldlabel bleibt binär (`1` gestützt, `0` nicht gestützt). Die Benchmarkbedingungen erlauben Evaluation und schließen Pretraining, SFT und DPO aus. [Offizielle Datensatzkarte](https://huggingface.co/datasets/lytang/LLM-AggreFact), [MiniCheck-Paper](https://aclanthology.org/2024.emnlp-main.499/)
+
+| Teilbenchmark | Dev-Paare | Dev-Quellgruppen | Gleich gelabelte Duplikate entfernt | Gezogene Paare | Gezogene Quellgruppen | Label 1 | Label 0 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ClaimVerify | 1.093 | 740 | 1 | 250 | 172 | 191 | 59 |
+| TofuEval-MeetingBank (`TofuEval-MeetB`) | 1.607 | 35 | 4 | 250 | 5 | 226 | 24 |
+
+- **Quellgruppen und Ziehung.** Die Gruppenkennung ist der SHA-256-Hash der vollständigen Source nach Unicode-NFKC, Casefolding und Vereinheitlichung von Leerraum. Mit Seed `20261129` werden ganze Gruppen ausgewählt. Die Regel sucht die Gruppenkombination möglichst nahe an 250 Paaren (höchstens 25 Abweichung) mit beiden Labels. Es gibt keine Klassenquote. MeetingBank umfasst fünf Quellgruppen. Ergebnisse sollten auf Quellgruppenebene betrachtet werden, weil viele Claims aus demselben Transkript stammen.
+- **Überschneidungen.** Der Abgleich aller 2.700 Kandidaten ergab null exakte Treffer bei normalisierten Claims, Sources oder Paaren gegenüber 1.000 bereits vorbereiteten VitaminC-Pilotfällen, zehn VitaminC-Entwicklungsfällen und 14.395 veröffentlichten synthetischen MiniCheck-Trainingspaaren (C2D/D2C). Zwischen ClaimVerify und MeetingBank gab es null gemeinsame normalisierte Claims oder Sources. Die Routine schließt bei einem Treffer alle Paare der betroffenen Quellgruppe aus. Doppelte Paare mit gleichem Label werden einmal gezählt. Widersprüchliche Labels zum selben Paar würden zum Ausschluss der zugehörigen Gruppe führen. Solche Fälle wurden hier nicht gefunden. [MiniCheck-Trainingsdaten](https://huggingface.co/datasets/lytang/C2D-and-D2C-MiniCheck)
+- **Reichweite des Abgleichs.** Die Prüfung deckt exakte Texttreffer nach Normalisierung ab. Paraphrasen, andere Ausschnitte derselben Ursprungsquelle und weitere Trainingskorpora wie ANLI wurden nicht auf Zeilenebene abgeglichen. Der LLM-AggreFact-Testsplit wurde weder geladen noch ausgewertet. Der Auswahl-Split dient der explorativen Verifier-Auswahl. Die MiniCheck-Arbeit nutzte die Validierung von LLM-AggreFact bereits zum Vergleich von Entscheidungsschwellen. [MiniCheck, Anhang A.1](https://arxiv.org/html/2404.10774#A1.SS1)
+
+Die reproduzierbare Auswahl liegt lokal in `artifacts/aggrefact_selection/selection.jsonl`. `manifest.json` berichtet die Ausschluss- und Trefferzahlen und speichert das Release, den Seed sowie die Dateiprüfsummen. Die Daten bleiben außerhalb des Git-Verlaufs. Erneute Erzeugung mit freigeschaltetem Hugging-Face-Zugang und den vorhandenen VitaminC-Referenzartefakten:
+
+```bash
+.venv/bin/python operations/prepare_aggrefact_selection.py
+```
+
+Der Export hält binäre Labels für das Verifier-Profiling und die separate AggreFact-Judge-Auswertung bereit. Die VitaminC-Pipeline verwendet weiterhin die drei ursprünglichen Labels.
+
+### Dev-Profiling der sechs Signale
+
+Die Profiling-Aufträge lesen die eingefrorenen 500 Dev-Paare und die daraus abgeleiteten Fehlertyp-Proben. Das Eingabemanifest und die Prüfsumme sind Startvoraussetzungen. Die Verifier sehen pro Paar den Claim und die vollständige Source. Goldlabels werden erst bei der Auswertung verwendet. Qwen läuft in diesem Schritt nicht.
+
+Auf dem Cluster liegt der Lauf unter `artifacts/aggrefact_profile/dev-656856b2/`. Auf `minor` wurden QAFactEval und Entity-Präsenz als CPU-Aufträge eingereicht (Dev `1092587`, `1092588`, Proben `1092594`, `1092595`). MiniCheck, AlignScore, Similarity und RefChecker verwenden GPU-Aufträge auf `major` (Dev `1092589`, Proben `1092596`). Die auf `worker-minor-2` vor Programmbeginn abgebrochenen Teile 4–9 des Dev-QA-Arrays werden durch `1092608` fortgesetzt. Der Probe-Entity-Job wurde erfolgreich als `1092600` wiederholt. Der Folgejob `1092612` prüft die vollständige Abdeckung und schreibt `analysis/report.md` sowie `analysis/metrics.json`. Pro Auftrag werden Eingabe- und Score-Prüfsummen, Modellrevisionen und Laufzeitumgebung protokolliert. SQLite-Caches halten bereits berechnete Signale zwischen Wiederholungen fest.
+
+Der Wiederholungsjob `1092614` behandelt ausschließlich dokumentierte Tokenlimit-Fehler in den GPU-Signalen. Er versucht überlappende Fenster von 60, 30, 15 und 7 Wörtern, jeweils mit vollständiger Abdeckung des Quelltexts. Bei einem gekappten RefChecker-Extraktor ist ein Versuch mit 4.096 Ausgabetokens vorgesehen. Die Originaldaten, Originalscores und Produzentenbelege bleiben in den separaten Laufdateien verfügbar. Der Bericht ordnet erfolgreiche Nachberechnungen anhand der Originalprüfsummen zu.
+
+Die Auswertung erfolgt getrennt für ClaimVerify und MeetingBank. ClaimVerify nutzt fünf gruppierte Folds, MeetingBank hält je ein Transkript zurück. Pro Fold werden die Schwellen auf anderen Dev-Quellgruppen nach Balanced Accuracy gewählt. Die logistische Regression benutzt dieselben Folds mit Imputation und Skalierung aus den jeweiligen Anpassungsgruppen. Sie dient der Auswertung des Zusatzwerts von Scores. Die Sprachmodelle und Verifier werden dabei nicht trainiert.
+
+- AUROC und Average Precision je Signal auf verfügbaren Rohscores. TPR/TNR aus den jeweils zurückgehaltenen Dev-Quellgruppen mit Coverage und Absenkung durch fehlende Entscheidungen.
+- Spearman-Rangkorrelation, Fehlerübereinstimmung und Cohen-κ auf den jeweils gemeinsam verfügbaren Paaren. Konflikte zwischen den vier Unterstützungsverifiern und Uneinigkeit aller sechs Schwellenentscheidungen werden getrennt berichtet.
+- Logistische Regression mit allen sechs Scores und sechs Varianten mit je einem ausgelassenen Signal. Die Komplementaritätsrate verwendet das beste Einzelsignal je Anpassungsfold als Referenz.
+- 298 gezielte Einzeländerungen an gestützten Dev-Claims, 48 Datumsänderungen und 50 Beispiele pro anderem Typ. Die ursprüngliche Source bleibt erhalten. Die Probenlabels folgen aus der Konstruktion und wurden nicht unabhängig doppelt annotiert. Mehrere Varianten können sich eine Quelle oder einen Elternclaim teilen. Numerische IDs sind Teil des Zahlentyps. Eine Negationsprobe unter »determine if« ergibt bei der Sichtprüfung keinen eindeutigen Labelwechsel. Sie bleibt im Rohdatensatz. Die Fehlertyp-Matrix umfasst 297 Proben, darunter 49 Negationen.
+- Verteilung der Rohscores, Anteil nahe den Skalenenden und gemessene Zeit pro Beispiel mit Median und 95. Perzentil. Ein erster Aufruf kann verzögertes Modellladen enthalten.
+
+Die Proben sind zusammen mit ihren Elternclaims zu prüfen. Die für den Elternclaim gehaltene Schwelle gilt für seine Varianten. [Godbole et al., Verify with Caution](https://aclanthology.org/2025.findings-acl.1175/)
+
+**Abschluss des Dev-Profilings am 1. Dezember 2026.** Der erzeugte Bericht unter `artifacts/aggrefact_profile/dev-656856b2/cpu_window_retry/analysis/report.md` umfasst 250 ClaimVerify- und 250 MeetingBank-Paare. Die Fehlertyp-Matrix verwendet 297 der 298 ausgewerteten Proben. Der Testsplit blieb unberührt. Für alle 74 Kontextlimit-Fehler liegen Ergebnisse aus der Nachberechnung auf `minor` vor. Die verwendeten Modellrevisionen sind in den Belegen fixiert. Der Abschlussauftrag `1093957` nutzte die gespeicherten Scores aus `1093732` und drei parallel berechnete RefChecker-Scores aus `1093958`, deren Produzentenkennung beim Schreiben in den Cache übereinstimmte. Konfiguration, Startskripte, Score-Prüfsummen und Fenstergrößen liegen unter `cpu_window_retry/`. Der separate GPU-Auftrag `1092614` wurde nach Abschluss der CPU-Nachberechnung abgebrochen.
+
+Die gruppiert kalibrierten Unterstützungsverifier widersprachen sich bei 167/250 ClaimVerify- und 179/250 MeetingBank-Paaren. MiniCheck und AlignScore allein widersprachen sich bei 56/250 beziehungsweise 66/250 Paaren. MiniCheck verbesserte die logistische Score-Kombination in beiden Teilbenchmarks. AlignScore trug in ClaimVerify mehr bei. Similarity lieferte in MeetingBank den größten gemessenen zusätzlichen AUROC-Beitrag. Die Auswertung auf fünf MeetingBank-Transkripten dient der explorativen Verifier-Auswahl.
+
+### Qwen3.5-9B für neue Judge-Läufe
+
+`operations/qwen35_9b.yaml` legt `Qwen/Qwen3.5-9B` in Revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a` für CUDA mit BF16 und 1.024 Ausgabetokens fest. Das eigene Modell-Lock fixiert diesen Judge und die Versionen der sechs Signale. Lauf- und Artefaktverzeichnisse für 9B sind getrennt. Das historische 4B-Profil bleibt zur Reproduktion des VitaminC-Piloten verfügbar. Modellarchitektur und Chat-Tokenizer wurden geprüft. Ein 9B-GPU-Lauf steht aus. [Offizieller Qwen3.5-9B-Checkpoint](https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a)
+
+```bash
+.venv/bin/python -m factcheck --config operations/qwen35_9b.yaml doctor
+```
+
+### Judge-Vergleich auf LLM-AggreFact Dev
+
+Die Profile `operations/aggrefact_judge.yaml` (9B) und `operations/aggrefact_judge_4b.yaml` (4B) verwenden dieselben 500 Dev-Paare, dieselben Prompts und das binäre JSON-Schema. J0 erhält Claim und Source. JE erhält zusätzlich die sechs gespeicherten Verifier-Scores. Beide Modelle werden in BF16 auf RTX A6000 mit höchstens 1.024 Ausgabetokens verglichen.
+
+`operations/aggrefact_judge_9b_cpu.yaml` misst die Urteilszeit des 9B auf zehn dieser Paare, je fünf aus ClaimVerify und MeetingBank. Beide Bedingungen laufen auf denselben zehn Paaren. Modellvorbereitung und Ladezeit werden separat protokolliert. Der Runner speichert pro Urteil Laufzeit, Rohantwort und Formatstatus sowie die Zuordnung zur eingefrorenen Dev-Auswahl.
 
 ### Konfliktanalyse im Pilot
 
@@ -543,6 +601,6 @@ source_snapshot/           Kopie der verwendeten eigenen Implementierung und Kon
 
 Die beiden in `pilot_state.json` genannten Judge-Läufe speichern eigene SQLite-Ergebnisse, JSONL-Exporte, Rohantworten, Formatflags, Goldlabel, Vorhersage, Verifier-Ausgaben, Laufzeiten und Tokenzahlen. SQLite-Transaktionen erhalten bereits abgeschlossene Beispiele auch bei einem harten Prozessabbruch. Normale Unterbrechungen exportieren zusätzlich die bis dahin vorhandenen JSONL-Ergebnisse.
 
-Alte Datensatzadapter und alte Experimentprofile wurden entfernt. Das Projekt verwendet ausschließlich VitaminC. Die getrennten SFT-/DPO-Komponenten bleiben für spätere Experimente erhalten; ein Trainingsversuch mit der aktuellen reinen Pilotaufteilung wird vor dem Laden von Modellgewichten abgewiesen.
+Die Dreiklassen-Pipeline und die Trainingskomponenten verwenden VitaminC. Die separate LLM-AggreFact-Dev-Stichprobe dient der Verifier-Auswahl. Die SFT-/DPO-Komponenten bleiben für spätere Experimente erhalten; ein Trainingsversuch mit der aktuellen reinen Pilotaufteilung wird vor dem Laden von Modellgewichten abgewiesen.
 
 Weitere methodische Festlegungen: [docs/methodology.md](docs/methodology.md). Technischer Prüfstand: [docs/validation.md](docs/validation.md).

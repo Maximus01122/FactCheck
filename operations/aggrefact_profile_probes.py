@@ -66,7 +66,7 @@ PARAPHRASES = {
     "nevertheless": "even so", "furthermore": "moreover", "however": "nevertheless",
     "because": "since", "plans to": "intends to", "aims to": "seeks to",
     "necessary": "required", "changes to": "revisions to",
-    "agreement between": "agreement involving", 
+    "agreement between": "agreement involving",
     "voted to approve": "voted in favor of", "unanimous support": "support from everyone who voted",
     "discussion about": "discussion of", "discusses": "covers",
     "city's": "municipality's", "highlighted": "emphasized", "concerns": "worries",

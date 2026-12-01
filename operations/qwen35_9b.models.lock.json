@@ -1,0 +1,47 @@
+{
+  "judge": {
+    "id": "Qwen/Qwen3.5-9B",
+    "requested_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+    "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
+  },
+  "minicheck.model": {
+    "id": "lytang/MiniCheck-Flan-T5-Large",
+    "requested_revision": "96eafd01cee2d16cf81aaa2fb226b14f422a37b3",
+    "revision": "96eafd01cee2d16cf81aaa2fb226b14f422a37b3"
+  },
+  "alignscore.model": {
+    "id": "yzha/AlignScore",
+    "requested_revision": "8509e78d25bb914939fc585c626500c9b2944249",
+    "revision": "8509e78d25bb914939fc585c626500c9b2944249"
+  },
+  "alignscore.backbone": {
+    "id": "FacebookAI/roberta-large",
+    "requested_revision": "722cf37b1afa9454edce342e7895e588b6ff1d59",
+    "revision": "722cf37b1afa9454edce342e7895e588b6ff1d59"
+  },
+  "refchecker.extractor": {
+    "id": "dongyru/Mistral-7B-Claim-Extractor",
+    "requested_revision": "fbc414ebe8a3aef8af1793b2b3d8f3f91dd29827",
+    "revision": "fbc414ebe8a3aef8af1793b2b3d8f3f91dd29827"
+  },
+  "refchecker.checker": {
+    "id": "ynie/roberta-large-snli_mnli_fever_anli_R1_R2_R3-nli",
+    "requested_revision": "5b605abab9b75bc87ab66cfc049ef58d9d64b8ed",
+    "revision": "5b605abab9b75bc87ab66cfc049ef58d9d64b8ed"
+  },
+  "similarity.model": {
+    "id": "sentence-transformers/all-MiniLM-L6-v2",
+    "requested_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+  },
+  "entities.model": {
+    "id": "spacy/en_core_web_lg",
+    "requested_revision": "557bf758b8b070251eef3a62dd5442e72e72e2ce",
+    "revision": "557bf758b8b070251eef3a62dd5442e72e72e2ce"
+  },
+  "qafacteval.backbone": {
+    "id": "facebook/bart-large",
+    "requested_revision": "cb48c1365bd826bd521f650dc2e0940aee54720c",
+    "revision": "cb48c1365bd826bd521f650dc2e0940aee54720c"
+  }
+}
