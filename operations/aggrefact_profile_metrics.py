@@ -19,7 +19,7 @@ from sklearn.model_selection import LeaveOneGroupOut, StratifiedGroupKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from factcheck.io import file_hash, read_jsonl, write_json, write_jsonl
+from factcheck.io import digest, file_hash, read_jsonl, write_json, write_jsonl
 from factcheck.schema import Signal
 
 from aggrefact_profile_score import DATASETS, VERIFIERS, load_cohort
@@ -61,6 +61,32 @@ def checked_scores(run, cohort, rows, input_hash):
     if any(incomplete.values()):
         raise ValueError(f"Incomplete {cohort} signal shards: {incomplete}")
     return index, ledger
+
+
+def merge_repairs(run, cohort, rows, input_hash, index):
+    folder = run / "token_budget_repair"
+    receipt = folder / "manifest.json"
+    if not receipt.is_file():
+        return {}
+    manifest = json.loads(receipt.read_text())
+    path = folder / "replacements.jsonl"
+    if (manifest["original"][cohort]["input"] != input_hash or manifest["sha256"] != file_hash(path)):
+        raise ValueError(f"Stale token-budget repair for {cohort}")
+    counts = {dataset: Counter() for dataset in DATASETS}
+    by_id = {row["id"]: row for row in rows}
+    for item in read_jsonl(path):
+        if item["cohort"] != cohort:
+            continue
+        eid, name = item["example_id"], item["name"]
+        original = index[eid][name]
+        replacement = Signal.model_validate(item["score"])
+        if (original.status != "error" or replacement.status == "error" or replacement.name != name
+                or item["original_error_sha256"] != digest(original.model_dump(mode="json"))):
+            raise ValueError(f"Cannot replace {name} score for {eid}")
+        index[eid][name] = replacement
+        counts[by_id[eid]["dataset"]][name] += 1
+    return {"job_id": manifest["job_id"], "manifest_sha256": file_hash(receipt), "counts": counts,
+            "unresolved": [r for r in manifest["unresolved"] if r["cohort"] == cohort]}
 
 
 def support_curves(y, x):
@@ -342,6 +368,11 @@ def make_markdown(result):
         chunks.append(f"## {dataset}\n")
         chunks.append(f"{report['n']} Paare aus {report['source_groups']} Quellgruppen. "
                       f"Anteil gestützter Paare {report['support_prevalence']:.1%}.\n")
+        recovered = result.get("token_budget_repairs", {}).get("dev", {}).get("counts", {}).get(dataset, {})
+        if recovered:
+            chunks.append("Nachberechnung an Tokenlimits: "
+                          + ", ".join(f"{name} {n}" for name, n in recovered.items())
+                          + ". Die Anfangsausgaben und ausgeführten Fenstergrößen sind im Laufprotokoll erhalten.\n")
         table(["Signal", "AUROC", "AP gestützt", "AP nicht gestützt", "TPR", "TNR", "Coverage", "Ø Sek.", "P95 Sek."],
               ([name, m["auroc"], m["auprc_supports"], m["auprc_not_supported"], m["tpr"], m["tnr"],
                 m["coverage"], m["runtime"]["mean_seconds"], m["runtime"]["p95_seconds"]]
@@ -387,7 +418,9 @@ def main():
     args = parser.parse_args()
     rows, input_hash = load_cohort(args.input, "dev")
     scores, ledger = checked_scores(args.run, "dev", rows, input_hash)
+    repairs = merge_repairs(args.run, "dev", rows, input_hash, scores)
     findings = {"dev": {}, "probes": {}, "dev_sha256": input_hash, "signal_shards": {"dev": ledger},
+                "token_budget_repairs": {"dev": repairs},
                 "analysis_sha256": file_hash(Path(__file__)),
                 "versions": {p: importlib.metadata.version(p) for p in ("scikit-learn", "scipy", "numpy")},
                 "retained_positive_definition": "label 1 means supported; average precision (AP) is noninterpolated AUPRC",
@@ -407,6 +440,8 @@ def main():
     if not args.dev_only:
         probes, probe_hash = load_cohort(args.input, "probe")
         probe_scores, probe_ledger = checked_scores(args.run, "probe", probes, probe_hash)
+        findings["token_budget_repairs"]["probe"] = merge_repairs(
+            args.run, "probe", probes, probe_hash, probe_scores)
         findings["probe_sha256"] = probe_hash
         findings["signal_shards"]["probe"] = probe_ledger
         findings["probes"], probes_per_example = analyze_probes(
