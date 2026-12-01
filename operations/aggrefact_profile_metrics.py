@@ -27,6 +27,9 @@ from aggrefact_profile_score import DATASETS, VERIFIERS, load_cohort
 
 SEED = 20261129
 SUPPORT = ("minicheck", "alignscore", "refchecker", "qafacteval")
+PROBE_REVIEW_EXCLUSIONS = {
+    "probe-e9d6bdd5f897415c276e": "Negation unter »determine if« ändert den Prüfauftrag zur Einhaltung der Vorgaben nicht eindeutig.",
+}
 RANGES = {"minicheck": (0, 1), "alignscore": (0, 1), "refchecker": (0, 1),
           "qafacteval": (0, 5), "entities": (0, 1), "similarity": (-1, 1)}
 
@@ -308,8 +311,9 @@ def analyze_probes(rows, scores, parent, thresholds):
         per_type = {}
         for kind in sorted({r["type"] for r in part}):
             indices = [i for i, r in enumerate(part) if r["type"] == kind]
-            desc = {"n": len(indices), "groups": len({part[i]["source_group"] for i in indices}),
-                    "parents": len({part[i]["parent_id"] for i in indices}), "verifiers": {}}
+            eligible = [i for i in indices if part[i]["id"] not in PROBE_REVIEW_EXCLUSIONS]
+            desc = {"n": len(eligible), "groups": len({part[i]["source_group"] for i in eligible}),
+                    "parents": len({part[i]["parent_id"] for i in eligible}), "verifiers": {}}
             for j, name in enumerate(VERIFIERS):
                 p_correct = p_total = parent_passes = pair_success = 0
                 changes = []
@@ -320,24 +324,27 @@ def analyze_probes(rows, scores, parent, thresholds):
                     signal = scores[probe["id"]][name]
                     raw_score = float(x[i, j]) if np.isfinite(x[i, j]) else None
                     predicted = int(raw_score >= threshold) if raw_score is not None and threshold is not None else None
-                    correct = predicted == probe["label"]
-                    p_total += predicted is not None
-                    p_correct += correct
-                    if old["decisions"][name] == 1:
-                        parent_passes += 1
-                        pair_success += correct
-                    if raw_score is not None and old["scores"][name] is not None:
-                        changes.append(raw_score - old["scores"][name])
+                    primary = probe["id"] not in PROBE_REVIEW_EXCLUSIONS
+                    if primary:
+                        correct = predicted == probe["label"]
+                        p_total += predicted is not None
+                        p_correct += correct
+                        if old["decisions"][name] == 1:
+                            parent_passes += 1
+                            pair_success += correct
+                        if raw_score is not None and old["scores"][name] is not None:
+                            changes.append(raw_score - old["scores"][name])
                     per_example.append({"id": probe["id"], "parent_id": probe["parent_id"],
                                         "dataset": dataset, "source_group": probe["source_group"],
                                         "type": kind, "label": probe["label"], "verifier": name,
                                         "score": raw_score, "prediction": predicted,
                                         "status": signal.status, "elapsed_seconds": signal.elapsed_seconds,
+                                        "primary_included": primary,
                                         "parent_prediction": old["decisions"][name], "threshold": threshold})
                 desc["verifiers"][name] = {
-                    "n_scored": p_total, "n_correct": p_correct, "n_unavailable": len(indices)-p_total,
+                    "n_scored": p_total, "n_correct": p_correct, "n_unavailable": len(eligible)-p_total,
                     "accuracy": p_correct / p_total if p_total else None,
-                    "accuracy_all_probes": p_correct / len(indices),
+                    "accuracy_all_probes": p_correct / len(eligible) if eligible else None,
                     "parent_supported_n": parent_passes, "both_correct_n": pair_success,
                     "accuracy_given_correct_parent": pair_success / parent_passes if parent_passes else None,
                     "mean_score_change": float(np.mean(changes)) if changes else None,
@@ -361,6 +368,12 @@ def make_markdown(result):
               "Auswahl. Korrelation und Konflikte werden auf jeweils gemeinsam verfügbaren Signalen berechnet.\n",
               "Die Zeitmessung umfasst verzögertes Modellladen im ersten Aufruf. Worker-Start vor "
               "der Messung und Slurm-Wartezeit gehen nicht ein. Hardware kann sich unterscheiden.\n"]
+    exclusions = result.get("probe_review_exclusions", [])
+    if exclusions:
+        chunks.append("Von der Fehlertyp-Matrix ausgeschlossene Fälle nach Sichtprüfung der Eingaben")
+        chunks.append("")
+        chunks.extend(f"- {row['dataset']}, {row['type']}, `{row['id']}` – {row['reason']}" for row in exclusions)
+        chunks.append("")
     def table(headers, rows):
         chunks.append("| " + " | ".join(headers) + " |\n| " + " | ".join(["---"]*len(headers)) + " |")
         chunks.extend("| " + " | ".join(map(table_cell, row)) + " |" for row in rows)
@@ -457,6 +470,11 @@ def main():
         findings["token_budget_repairs"]["probe"] = merge_repairs(
             args.run, "probe", probes, probe_hash, probe_scores)
         findings["probe_sha256"] = probe_hash
+        findings["probe_review_exclusions"] = [
+            {"id": row["id"], "dataset": row["dataset"], "type": row["type"],
+             "reason": PROBE_REVIEW_EXCLUSIONS[row["id"]]}
+            for row in probes if row["id"] in PROBE_REVIEW_EXCLUSIONS
+        ]
         findings["signal_shards"]["probe"] = probe_ledger
         findings["probes"], probes_per_example = analyze_probes(
             probes, probe_scores, {r["id"]: r for r in predictions}, thresholds)
