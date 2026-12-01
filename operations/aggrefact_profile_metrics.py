@@ -280,6 +280,7 @@ def analyze_dev(rows, scores, dataset):
     per_example = [{"id": row["id"], "dataset": dataset, "source_group": row["source_group"],
                    "label": row["label"], "fold": int(assigned_fold[i]),
                    "status": {v: scores[row["id"]][v].status for v in VERIFIERS},
+                   "elapsed_seconds": {v: scores[row["id"]][v].elapsed_seconds for v in VERIFIERS},
                    "scores": dict(zip(VERIFIERS, [float(k) if np.isfinite(k) else None for k in x[i]])),
                    "decisions": dict(zip(VERIFIERS, [int(k) if np.isfinite(k) else None for k in pred[i]])),
                    "natural_conflict": bool(conflict[i]),
@@ -316,21 +317,22 @@ def analyze_probes(rows, scores, parent, thresholds):
                     probe = part[i]
                     old = parent[probe["parent_id"]]
                     threshold = thresholds[dataset][old["fold"]][j]
-                    if threshold is None or not np.isfinite(x[i, j]):
-                        continue
-                    p_total += 1
-                    predicted = int(x[i, j] >= threshold)
+                    signal = scores[probe["id"]][name]
+                    raw_score = float(x[i, j]) if np.isfinite(x[i, j]) else None
+                    predicted = int(raw_score >= threshold) if raw_score is not None and threshold is not None else None
                     correct = predicted == probe["label"]
+                    p_total += predicted is not None
                     p_correct += correct
                     if old["decisions"][name] == 1:
                         parent_passes += 1
                         pair_success += correct
-                    if old["scores"][name] is not None:
-                        changes.append(float(x[i, j] - old["scores"][name]))
+                    if raw_score is not None and old["scores"][name] is not None:
+                        changes.append(raw_score - old["scores"][name])
                     per_example.append({"id": probe["id"], "parent_id": probe["parent_id"],
                                         "dataset": dataset, "source_group": probe["source_group"],
                                         "type": kind, "label": probe["label"], "verifier": name,
-                                        "score": float(x[i, j]), "prediction": predicted,
+                                        "score": raw_score, "prediction": predicted,
+                                        "status": signal.status, "elapsed_seconds": signal.elapsed_seconds,
                                         "parent_prediction": old["decisions"][name], "threshold": threshold})
                 desc["verifiers"][name] = {
                     "n_scored": p_total, "n_correct": p_correct, "n_unavailable": len(indices)-p_total,
@@ -373,9 +375,9 @@ def make_markdown(result):
             chunks.append("Nachberechnung an Tokenlimits: "
                           + ", ".join(f"{name} {n}" for name, n in recovered.items())
                           + ". Die Anfangsausgaben und ausgeführten Fenstergrößen sind im Laufprotokoll erhalten.\n")
-        table(["Signal", "AUROC", "AP gestützt", "AP nicht gestützt", "TPR", "TNR", "Coverage", "Ø Sek.", "P95 Sek."],
+        table(["Signal", "AUROC", "AP gestützt", "AP nicht gestützt", "TPR", "TNR", "Coverage", "Ø Sek.", "Median Sek.", "P95 Sek."],
               ([name, m["auroc"], m["auprc_supports"], m["auprc_not_supported"], m["tpr"], m["tnr"],
-                m["coverage"], m["runtime"]["mean_seconds"], m["runtime"]["p95_seconds"]]
+                m["coverage"], m["runtime"]["mean_seconds"], m["runtime"]["median_seconds"], m["runtime"]["p95_seconds"]]
                for name, m in report["verifiers"].items()))
         chunks.append("### Verteilung und Ausfälle\n")
         table(["Signal", "Min", "Median", "Max", "Verschiedene Werte", "Nahe Untergrenze", "Nahe Obergrenze", "Fehlend", "Fehler"],
@@ -384,14 +386,17 @@ def make_markdown(result):
                 m["runtime"]["status"].get("missing", 0), m["runtime"]["status"].get("error", 0)]
                for name, m in report["verifiers"].items() for d in [m["distribution"]]))
         c = report["natural_support_conflicts"]
+        all_cues = report["all_thresholded_cues_disagreement"]
         rescue = report["complementarity"]
         chunks.append(f"**Konflikte:** {c['n_conflict']}/{c['n_with_two_decisions']} Fälle mit mindestens zwei "
-                      f"verfügbaren Unterstützungsentscheidungen. **Komplementarität:** "
+                      f"verfügbaren Entscheidungen der vier Unterstützungsverifier. Unter Einbezug "
+                      f"der beiden Schwellenwerte für Entity-Präsenz und Ähnlichkeit sind es "
+                      f"{all_cues['n_conflict']}/{all_cues['n_with_two_decisions']}. **Komplementarität:** "
                       f"{rescue['rescued']}/{rescue['n_usable']} vergleichbare Fälle mit Fehler des besten "
                       f"Einzelsignals und mindestens einem richtigen anderen Signal "
                       f"({rescue['rescued']}/{rescue['best_model_wrong']} seiner Fehler).\n")
-        table(["Paar", "N Scores", "Spearman", "N Entscheidungen", "Fehler-κ", "Uneinigkeit"],
-              ([name, m["paired_scores"], m["spearman"], m["paired_decisions"], m["error_kappa"],
+        table(["Paar", "N Scores", "Spearman", "N Entscheidungen", "Fehlerübereinstimmung", "Fehler-κ", "Uneinigkeit"],
+              ([name, m["paired_scores"], m["spearman"], m["paired_decisions"], m["error_agreement"], m["error_kappa"],
                 m["decision_disagreement"]] for name, m in report["pairwise"].items()))
         chunks.append("### Inkrementeller Wert\n")
         table(["Logistische Regression", "AUROC", "AP gestützt", "Δ AUROC (alle − ohne)"],
@@ -405,6 +410,15 @@ def make_markdown(result):
             table(["Fehlertyp", "Paare", "Elternclaims", "Quellgruppen", *VERIFIERS],
                   ([name, m["n"], m["parents"], m["groups"],
                     *(f"{m['verifiers'][v]['n_correct']}/{m['n']}" for v in VERIFIERS)]
+                   for name, m in result["probes"][dataset].items()))
+            chunks.append("Die folgende Tabelle zählt korrekte Proben unter den Paaren, deren "
+                          "gestützter Ausgangsclaim richtig erkannt wurde. Fehlende Entscheidungen "
+                          "in der Probe gehen als Misserfolg ein. Dadurch wird beispielsweise "
+                          "eine pauschale Ablehnung von Zahlendrehern als Erfolg nur dann "
+                          "sichtbar, wenn das Signal die Originale gestützt hat.\n")
+            table(["Fehlertyp", *VERIFIERS],
+                  ([name, *(f"{m['verifiers'][v]['both_correct_n']}/{m['verifiers'][v]['parent_supported_n']}"
+                             if m['verifiers'][v]['parent_supported_n'] else None for v in VERIFIERS)]
                    for name, m in result["probes"][dataset].items()))
     return "\n".join(chunks) + "\n"
 
