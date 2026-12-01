@@ -29,14 +29,14 @@ def normalization_report(rows):
     return result
 
 
-def metrics(rows):
+def metrics(rows, labels=LABELS):
     """Invalid outputs remain errors in all primary denominators, never silently dropped."""
     if not rows:
         return {"n": 0}
     gold = [r["gold"]["label"] for r in rows]
     pred = [r["prediction"]["label"] if r["status"] == "ok" and r.get("prediction") else None for r in rows]
     recalls, f1s, per_class = [], [], {}
-    for label in LABELS:
+    for label in labels:
         tp = sum(g == p == label for g, p in zip(gold, pred))
         fp = sum(g != label and p == label for g, p in zip(gold, pred))
         fn = sum(g == label and p != label for g, p in zip(gold, pred))
@@ -52,7 +52,7 @@ def metrics(rows):
         }
     errors = sum(g != "SUPPORTS" for g in gold)
     valid = [g == p for g, p in zip(gold, pred) if p is not None]
-    confusion = {g: {p: 0 for p in (*LABELS, "INVALID")} for g in LABELS}
+    confusion = {g: {p: 0 for p in (*labels, "INVALID")} for g in labels}
     for g, p in zip(gold, pred):
         confusion[g][p or "INVALID"] += 1
     return {

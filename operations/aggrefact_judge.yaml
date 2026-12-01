@@ -1,0 +1,9 @@
+extends: ../configs/cluster_pilot_1024.yaml
+name: aggrefact_dev_qwen35_9b
+prompt: prompts/aggrefact_judge.txt
+prompt_reason: Same binary task and output schema for J0 and JE, with only final verifier signals added to JE.
+judge:
+  id: Qwen/Qwen3.5-9B
+  revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
+  dtype: bfloat16
+  max_input_tokens: 65536
