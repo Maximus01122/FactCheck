@@ -1,0 +1,11 @@
+extends: ../configs/cluster_pilot_1024.yaml
+name: aggrefact_dev_verifier_profiling
+verifiers:
+  refchecker:
+    models:
+      extractor:
+        dtype: bfloat16
+      checker:
+        dtype: bfloat16
+evaluation:
+  allow_signal_errors: true
