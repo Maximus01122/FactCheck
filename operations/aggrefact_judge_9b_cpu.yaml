@@ -1,0 +1,6 @@
+extends: aggrefact_judge.yaml
+name: aggrefact_dev_qwen35_9b_cpu
+judge:
+  device: cpu
+evaluation:
+  aggrefact_pairs_per_dataset: 5

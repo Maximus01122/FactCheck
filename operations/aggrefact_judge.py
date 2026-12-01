@@ -63,6 +63,28 @@ def load_inputs(profile):
     return rows, selection_hash
 
 
+def sample_pairs(rows, n_per_dataset):
+    """Cover document lengths and avoid repeating source groups where possible."""
+    if n_per_dataset is None:
+        return rows
+    if not 1 <= n_per_dataset <= 250:
+        raise ValueError("Expected between 1 and 250 pairs per dataset")
+    selected = []
+    for dataset in DATASETS:
+        part = sorted((row for row in rows if row["dataset"] == dataset),
+                      key=lambda row: (len(row["source"].split()), row["id"]))
+        available = set(range(len(part)))
+        groups = set()
+        for i in range(n_per_dataset):
+            target = (2 * i + 1) * len(part) // (2 * n_per_dataset)
+            index = min(available, key=lambda j: (part[j]["source_group"] in groups, abs(j - target), j))
+            available.remove(index)
+            group = part[index]["source_group"]
+            groups.add(group)
+            selected.append(part[index])
+    return selected
+
+
 def prepare_weights(spec):
     from huggingface_hub import snapshot_download
     from huggingface_hub.errors import LocalEntryNotFoundError
@@ -107,7 +129,9 @@ def evaluate_case(judge, row, condition, template, config):
     import torch
 
     messages, signals = inputs_for(row, condition, template, config)
-    torch.cuda.reset_peak_memory_stats()
+    on_cuda = judge.model.device.type == "cuda"
+    if on_cuda:
+        torch.cuda.reset_peak_memory_stats()
     start = perf_counter()
     generation = {}
     parsed = result = None
@@ -135,8 +159,8 @@ def evaluate_case(judge, row, condition, template, config):
         "signals": {name: signal.model_dump(mode="json") for name, signal in signals.items()},
         "prompt_scores": {name: normalized_score(signal.score, config.prompt_score_normalization.get(name))
                           for name, signal in signals.items()},
-        "gpu_peak_allocated_bytes": torch.cuda.max_memory_allocated(),
-        "gpu_peak_reserved_bytes": torch.cuda.max_memory_reserved(),
+        "gpu_peak_allocated_bytes": torch.cuda.max_memory_allocated() if on_cuda else None,
+        "gpu_peak_reserved_bytes": torch.cuda.max_memory_reserved() if on_cuda else None,
         "job_id": os.environ["SLURM_JOB_ID"],
     }, generation.get("generation_config")
 
@@ -151,9 +175,9 @@ def summarize(predictions):
                 "p95_judge_seconds": quantiles(times, n=100, method="inclusive")[94] if len(times) >= 2 else times[0],
                 "sum_judge_seconds": sum(times),
                 "truncated": sum(row["truncated"] is True for row in rows),
-                "gpu_peak_allocated_bytes": max(row["gpu_peak_allocated_bytes"] for row in rows),
-                "gpu_peak_reserved_bytes": max(row["gpu_peak_reserved_bytes"] for row in rows),
             }
+            for field in ("gpu_peak_allocated_bytes", "gpu_peak_reserved_bytes"):
+                result[field] = max((row[field] for row in rows if row[field] is not None), default=None)
         return result
 
     def correct(row):
@@ -177,14 +201,15 @@ def run(args):
 
     job_id = os.environ["SLURM_JOB_ID"]
     config = load_config(args.config)
-    spec = config.judge
     rows, selection_hash = load_inputs(args.profile)
+    rows = sample_pairs(rows, config.evaluation.get("aggrefact_pairs_per_dataset"))
     template = config.path(config.prompt).read_text(encoding="utf-8")
     code = code_identity(Path(config.project_root))
     env = environment()
     identity = {
         "config": config.model_dump(mode="json"), "prompt": template, "conditions": CONDITIONS,
         "split": "dev", "data_revision": DEV_REVISION, "selection_sha256": selection_hash,
+        "selected_example_ids": [row["id"] for row in rows],
         "scores_sha256": SCORES_SHA256, "code_commit": code["git_commit"], "code": code["source_sha256"],
         "runner_sha256": file_hash(__file__), "packages": env["packages"],
         "import_bundle_sha256": env["import_bundle_sha256"],
@@ -212,14 +237,23 @@ def execute(out, store, job_id, config, template, rows, identity, code, env):
         if len(store.values()) == 2 * len(rows):
             return
         seed_all(config.seed, config.deterministic_algorithms)
-        attempt["gpu_total_bytes"] = torch.cuda.get_device_properties(0).total_memory
+        if config.judge.device == "cuda":
+            attempt["gpu_total_bytes"] = torch.cuda.get_device_properties(0).total_memory
+        if config.judge.device == "cpu":
+            attempt["cpu_threads"] = torch.get_num_threads()
+            with Path("/proc/cpuinfo").open() as cpuinfo:
+                attempt["cpu_model"] = next((line.partition(":")[2].strip() for line in cpuinfo
+                                             if line.startswith("model name")), None)
+            print(f"CPU: {attempt['cpu_model']} with {attempt['cpu_threads']} PyTorch threads", flush=True)
         download_start = perf_counter()
         prepare_weights(config.judge)
         attempt["weight_preparation_seconds"] = perf_counter() - download_start
         load_start = perf_counter()
         judge = HFJudge(config.judge)
         attempt["model_load_seconds"] = perf_counter() - load_start
-        attempt["model_load_gpu_peak_allocated_bytes"] = torch.cuda.max_memory_allocated()
+        attempt["model_device"] = str(judge.model.device)
+        if judge.model.device.type == "cuda":
+            attempt["model_load_gpu_peak_allocated_bytes"] = torch.cuda.max_memory_allocated()
         write_json(out / "attempts" / f"{job_id}.json", attempt)
         generation_file = out / "generation_config.json"
         for i, row in enumerate(rows):
@@ -232,7 +266,7 @@ def execute(out, store, job_id, config, template, rows, identity, code, env):
                 store.put(key, prediction)
                 if generation_config and not generation_file.exists():
                     write_json(generation_file, generation_config)
-            if (i + 1) % 25 == 0:
+            if len(rows) <= 25 or (i + 1) % 25 == 0:
                 print(f"Completed both conditions through pair {i + 1}/{len(rows)}", flush=True)
     finally:
         if judge:
