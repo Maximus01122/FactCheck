@@ -5,7 +5,7 @@ import os
 import subprocess
 
 from ..schema import Signal
-from .units import max_pair_units, score_summary, sentences, windows
+from .units import alignscore_chunks, max_pair_units, paper_contexts, score_summary, sentences, windows
 
 
 class Worker:
@@ -87,23 +87,36 @@ class ExternalVerifier:
         self.spec = spec
         self.worker = Worker(spec, config)
         self.identity = self.worker.identity
-        self.semantics = (
-            "AlignScore NLI head, shared sentence/evidence-window max pooling; not calibrated."
-            if spec.backend == "alignscore"
-            else "Official QAFactEval QA-only LERC/QUIP score on complete supplied evidence; native score scale, not a support probability."
-        )
+        self.paper_scoring = spec.options.get("scoring") == "paper"
+        if spec.backend == "alignscore":
+            self.semantics = (
+                "AlignScore NLI head: best source chunk per claim sentence, averaged across claim sentences."
+                if self.paper_scoring
+                else "AlignScore NLI head, shared sentence/evidence-window max pooling; not calibrated."
+            )
+        else:
+            self.semantics = (
+                "Official QAFactEval QA-only LERC/QUIP score on complete supplied evidence; "
+                "native score scale, not a support probability."
+            )
 
     def set_seed(self, seed):
         self.worker.request({"op": "seed", "seed": seed})
 
     def score(self, example, name):
         if self.spec.backend == "alignscore":
-            claims = sentences(example)
-            contexts = windows(
-                example,
-                self.spec.options.get("window_words", 120),
-                self.spec.options.get("window_overlap", 30),
-            )
+            if self.paper_scoring:
+                from nltk.tokenize import sent_tokenize
+
+                claims = sent_tokenize(example.claim) or [example.claim]
+                contexts = paper_contexts(example, alignscore_chunks, 350)
+            else:
+                claims = sentences(example)
+                contexts = windows(
+                    example,
+                    self.spec.options.get("window_words", 120),
+                    self.spec.options.get("window_overlap", 30),
+                )
             values = self.worker.request(
                 {
                     "op": "score",

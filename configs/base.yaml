@@ -1,30 +1,59 @@
-name: vitaminc_1000_qwen35_4b
+name: evidence_conditioned_judge
 seed: 20261129
 judge:
   id: Qwen/Qwen3.5-4B
   revision: 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
+x-verifier-panel: &verifier_panel
+- minicheck
+- alignscore
+- qafacteval
+- refchecker
+- entities
+- similarity
+- lynx
 conditions:
-  J0: []
-  JE:
-  - minicheck
-  - alignscore
-  - qafacteval
-  - refchecker
-  - entities
-  - similarity
+  M0: []
+  M1: *verifier_panel
+  M2: *verifier_panel
+  M3: []
+  M4: *verifier_panel
+  M5: *verifier_panel
+  M6: *verifier_panel
+condition_prompts:
+  M0: prompts/m0.txt
+  M1: prompts/m1.txt
+  M2: prompts/m2.txt
+  M3: prompts/m0.txt
+  M4: prompts/m2.txt
+  M5: prompts/m2.txt
+  M6: prompts/m2.txt
+prompt_reason: M0–M2 prompt-only ladder; M3–M6 use trained checkpoints with the mapped templates.
 verifiers:
+  lynx:
+    backend: lynx
+    models:
+      model:
+        id: PatronusAI/Llama-3-Patronus-Lynx-8B-Instruct
+        revision: 5523f869eb5eecb4bca417b6e6d3532e746a9664
+        max_input_tokens: 7400
+        max_new_tokens: 600
+        do_sample: false
+    options:
+      fixed_question: Is the answer faithful to the document?
   minicheck:
     backend: minicheck
     models:
       model:
-        id: lytang/MiniCheck-Flan-T5-Large
-        revision: 96eafd01cee2d16cf81aaa2fb226b14f422a37b3
-        max_input_tokens: 2048
+        id: bespokelabs/Bespoke-MiniCheck-7B
+        revision: 1ed7786bcda3fa1dc35f7c4ed9e3f36b785d33b8
+        max_input_tokens: 32768
     options:
-      window_words: 120
-      window_overlap: 30
-      batch_size: 8
+      scoring: paper
+      batch_size: 1
       threshold: 0.5
+      command:
+      - .venvs/minicheck/bin/python
+      - workers/worker.py
   alignscore:
     backend: alignscore
     models:
@@ -36,8 +65,7 @@ verifiers:
         id: FacebookAI/roberta-large
         revision: 722cf37b1afa9454edce342e7895e588b6ff1d59
     options:
-      window_words: 120
-      window_overlap: 30
+      scoring: paper
       batch_size: 8
       threshold: 0.5
       command:
@@ -117,35 +145,26 @@ verifiers:
       window_words: 120
       window_overlap: 30
       batch_size: 8
-data:
-  provider: vitaminc
-  source_lock: data/vitaminc_source.lock.json
-  source_split: test
-  revision_types:
-  - real
-  sample_size: 1000
-  sample_seed: 20261129
+data: {}
 evaluation:
-  phase: pilot
+  phase: research
   allow_signal_errors: false
-  pilot_baseline: J0
-  pilot_ensemble: JE
 conflict_analysis:
   enabled: true
   support_rules:
     minicheck:
       threshold: 0.5
       uncertainty_margin: 0.05
-      origin: fixed_exploratory_not_calibrated_on_pilot
+      origin: fixed_exploratory_not_calibrated
     alignscore:
       threshold: 0.5
       uncertainty_margin: 0.05
-      origin: fixed_exploratory_not_calibrated_on_pilot
+      origin: fixed_exploratory_not_calibrated
   review_random: 50
   review_conflict: 50
 training:
   method: sft
-  condition: JE
+  condition: M4
   max_length: 24576
   overflow_policy: error
   extra_arguments:
@@ -153,6 +172,7 @@ training:
     bf16: false
     fp16: false
 prompt_signal_scales:
+  lynx: binary verdict; 0=FAIL, 1=PASS; not a probability
   minicheck: 0-1; 0=not supported, 1=supported
   alignscore: 0-1; 0=not supported, 1=supported
   qafacteval: 0-1; higher=more consistent

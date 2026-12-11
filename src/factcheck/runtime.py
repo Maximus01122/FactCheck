@@ -168,17 +168,51 @@ def create_run(config, kind: str, inputs: dict, models: dict, resume: str | None
         destination = path / "source_snapshot" / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(original, destination)
-    prompt = config.path(config.prompt)
-    if prompt.is_file():
-        shutil.copy2(prompt, path / "prompt_template.txt")
+    prompts_dir = path / "condition_prompts"
+    prompts_dir.mkdir(exist_ok=True)
+    for condition, relative in config.condition_prompts.items():
+        source = config.prompt_path(condition)
+        if source.is_file():
+            shutil.copy2(source, prompts_dir / f"{condition}.txt")
     dataset_manifest = config.path(config.artifacts_dir) / "data" / "dataset_manifest.json"
     if dataset_manifest.is_file():
         shutil.copy2(dataset_manifest, path / "dataset_manifest.json")
-    pilot_manifest = dataset_manifest.parent / "pilot_manifest.json"
-    if pilot_manifest.is_file():
-        shutil.copy2(pilot_manifest, path / "pilot_manifest.json")
     if config.data.get("sample_manifest"):
         sample_manifest = config.path(config.data["sample_manifest"])
         if sample_manifest.is_file():
             shutil.copy2(sample_manifest, path / "sample_manifest.json")
     return path
+
+
+def preflight_workers(config, names):
+    """Catch missing local legacy setup before a full verifier or judge run."""
+    missing = []
+    for name in names:
+        spec = config.verifiers[name]
+        if spec.backend not in {"alignscore", "qafacteval"} and not spec.options.get("command"):
+            continue
+        command = spec.options.get("command", [])
+        if not command:
+            missing.append(f"{name}: worker command is not configured")
+            continue
+        executable = command[0].replace("${FACTCHECK_PROJECT_ROOT}", config.project_root)
+        if not config.path(executable).is_file() and shutil.which(executable) is None:
+            missing.append(f"{name}: worker executable is not installed ({executable})")
+        if spec.options.get("repository_path") and not config.path(spec.options["repository_path"]).is_dir():
+            missing.append(f"{name}: pinned original repository is missing")
+        if (
+            spec.options.get("container_image_path")
+            and not config.path(spec.options["container_image_path"]).is_file()
+        ):
+            missing.append(f"{name}: configured container image is missing")
+        if (
+            spec.options.get("models_path")
+            and not (config.path(spec.options["models_path"]) / "receipt.json").is_file()
+        ):
+            missing.append(f"{name}: original model artifacts/receipt.json are missing")
+    if missing:
+        raise RuntimeError(
+            "Worker setup incomplete before model loading: "
+            + "; ".join(missing)
+            + ". See README.md and docs/cluster.md for legacy worker setup."
+        )

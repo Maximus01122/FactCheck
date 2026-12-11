@@ -157,7 +157,7 @@ def paired_compare(left, right, samples=2000, seed=20261129):
         "bootstrap_samples": samples,
         "seed": seed,
         "pairing_sha256": digest(sorted(a)),
-        "note": "Paired bootstrap over source-article groups. Lower false acceptance is better; higher accuracy/F1/format validity is better. Exploratory pilot intervals; no multiplicity adjustment.",
+        "note": "Paired bootstrap over source-article groups. Lower false acceptance is better; higher accuracy/F1/format validity is better. Exploratory intervals; no multiplicity adjustment.",
     }
 
 

@@ -120,7 +120,7 @@ def test_train_rejects_heldout_file_mislabel(project):
 
     path = project.path("artifacts/data/train.jsonl")
     rows = read_jsonl(path)
-    rows[0]["split"] = "pilot_evaluation"
+    rows[0]["split"] = "development"
     write_jsonl(path, rows)
     manifest_path = path.parent / "dataset_manifest.json"
     manifest = json.loads(manifest_path.read_text())
@@ -135,7 +135,7 @@ def test_preference_requires_same_prompt_and_training_input(project):
     messages = {e.id: [{"role": "user", "content": "fixed"}]}
     base = {
         "example_id": e.id,
-        "condition": "J0",
+        "condition": "M0",
         "split": "train",
         "input_hash": digest(e.judge_input()),
         "prompt_hash": digest(messages[e.id]),
@@ -149,7 +149,7 @@ def test_preference_requires_same_prompt_and_training_input(project):
     }
     path = project.path("samples.jsonl")
     write_jsonl(path, [good, bad])
-    project.training.condition = "J0"
+    project.training.condition = "M0"
     project.training.preference_predictions = [str(path)]
     assert len(preference_pairs(project, [e], messages)) == 1
     bad["prompt_hash"] = "another prompt"
@@ -159,7 +159,9 @@ def test_preference_requires_same_prompt_and_training_input(project):
 
 
 def test_yaml_inheritance_and_unknown_signal(tmp_path):
-    (tmp_path / "base.yaml").write_text("judge:\n  id: model\nconditions:\n  J0: []\n")
+    (tmp_path / "base.yaml").write_text(
+        "judge:\n  id: model\nconditions:\n  M0: []\ncondition_prompts:\n  M0: prompts/m0.txt\n"
+    )
     (tmp_path / "child.yaml").write_text("extends: base.yaml\nseed: 12\n")
     assert load_config(tmp_path / "child.yaml").seed == 12
     with pytest.raises(ValidationError):

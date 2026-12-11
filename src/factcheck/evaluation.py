@@ -46,7 +46,6 @@ def evaluate(
     lock = resolve_models(config)
     signals = sorted({s for n in names for s in config.conditions[n]})
     features, identities = load_features(config, split, examples, lock, signals, features_path)
-    template = config.path(config.prompt).read_text()
     spec = resolved_spec(config, lock, "judge")
     if spec.adapter:
         spec = spec.model_copy(update={"adapter": str(config.path(spec.adapter))})
@@ -57,7 +56,7 @@ def evaluate(
         "features": identities,
         "conditions": names,
         "selected_examples": [e.id for e in examples],
-        "prompt": file_hash(config.path(config.prompt)),
+        "condition_prompts": {c: file_hash(config.prompt_path(c)) for c in names},
     }
     run = create_run(config, "evaluate", inputs, lock, resume_run)
     write_json(run / "judgment_schema.json", Judgment.model_json_schema())
@@ -76,6 +75,7 @@ def evaluate(
                 if judge is None:
                     judge = judge_factory(spec)
                 supplied = {s: features[e.id][s] for s in config.conditions[condition]}
+                template = config.prompt_path(condition).read_text()
                 messages = prompt_messages(
                     template, e, supplied, config.prompt_signal_scales, config.prompt_score_normalization
                 )

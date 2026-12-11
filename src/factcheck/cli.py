@@ -19,18 +19,12 @@ def main(argv=None):
     lock = sub.add_parser("lock-models", help="Resolve Hugging Face model revisions")
     lock.add_argument("--refresh", action="store_true")
     sub.add_parser("doctor", help="Inspect configured modules and worker executables; no weights are loaded")
-    pilot = sub.add_parser(
-        "pilot", help="Run judge only, then all signals, then judge with signals on the same sample"
-    )
-    pilot.add_argument("--resume-run")
-    conflicts = sub.add_parser("analyze-conflicts", help="Reanalyse a completed pilot; no model inference")
-    conflicts.add_argument("--run", required=True, help="Parent pilot run directory")
     for name in ("score", "evaluate"):
         p = sub.add_parser(name)
         p.add_argument(
             "--split",
             required=True,
-            choices=["train", "validation", "development", "pilot_evaluation", "external_transfer", "test"],
+            choices=["train", "validation", "development", "external_transfer", "test"],
         )
         p.add_argument("--conditions", nargs="+", help="Condition names from the configuration")
         if name == "evaluate":
@@ -75,14 +69,6 @@ def main(argv=None):
         from .training import train
 
         result = {"run": str(train(config, args.resume_run))}
-    elif args.command == "pilot":
-        from .pilot import run_pilot
-
-        result = {"pilot_run": str(run_pilot(config, args.resume_run))}
-    elif args.command == "analyze-conflicts":
-        from .conflicts import analyze_pilot_run
-
-        result = {"conflict_analysis": str(analyze_pilot_run(config, args.run))}
     elif args.command == "evaluate":
         from .evaluation import evaluate
 

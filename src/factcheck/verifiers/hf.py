@@ -6,14 +6,18 @@ import re
 from ..models import HFJudge, release_memory, torch_options
 from ..resources import download
 from ..schema import Signal, UnitSignal
-from .units import max_pair_units, score_summary, sentences, windows
+from .units import max_pair_units, minicheck_chunks, paper_contexts, score_summary, sentences, windows
 
 
 class MiniCheck:
-    semantics = "Claim support score using the official Flan-T5 predict: document</s>claim format and label tokens [3,209]; max over shared evidence windows. Not calibrated; a low score does not distinguish contradiction from insufficient information."
-
     def __init__(self, spec, config):
         self.spec = spec
+        self.paper_scoring = spec.options.get("scoring") == "paper"
+        self.semantics = (
+            "MiniCheck-FT5 support score: whole claim against each source chunk, maximum over chunks."
+            if self.paper_scoring
+            else "MiniCheck-FT5 support score: best shared evidence window per supplied claim sentence."
+        )
         self.model = self.tokenizer = None
 
     def load(self):
@@ -32,29 +36,41 @@ class MiniCheck:
         import torch
 
         self.load()
-        claims = sentences(example)
-        contexts = windows(
-            example, self.spec.options.get("window_words", 120), self.spec.options.get("window_overlap", 30)
-        )
+        if self.paper_scoring:
+            claims = [example.claim]
+            contexts = paper_contexts(example, minicheck_chunks, 500)
+        else:
+            claims = sentences(example)
+            contexts = windows(
+                example, self.spec.options.get("window_words", 120), self.spec.options.get("window_overlap", 30)
+            )
         texts = [
             "predict: " + c["text"] + self.tokenizer.eos_token + claim for claim in claims for c in contexts
         ]
         scores = []
         batch_size = self.spec.options.get("batch_size", 8)
         limit = self.spec.models["model"].max_input_tokens
+        tokenizer_options = {"truncation": True, "max_length": limit} if self.paper_scoring else {"truncation": False}
         for i in range(0, len(texts), batch_size):
             batch = self.tokenizer(
-                texts[i : i + batch_size], padding=True, truncation=False, return_tensors="pt"
+                texts[i : i + batch_size],
+                padding=True,
+                return_tensors="pt",
+                **tokenizer_options,
             )
-            if batch["input_ids"].shape[1] > limit:
+            if not self.paper_scoring and batch["input_ids"].shape[1] > limit:
                 raise ValueError("MiniCheck pair exceeds token budget; decrease common evidence windows")
             batch = {k: v.to(self.model.device) for k, v in batch.items()}
             decoder = torch.zeros((len(batch["input_ids"]), 1), dtype=torch.long, device=self.model.device)
             with torch.inference_mode():
                 logits = self.model(**batch, decoder_input_ids=decoder).logits[:, 0, [3, 209]]
+                if self.paper_scoring:
+                    logits = logits.cpu()
                 scores.extend(logits.float().softmax(-1)[:, 1].cpu().tolist())
         threshold = self.spec.options.get("threshold", 0.5)
         units = max_pair_units(claims, contexts, scores, threshold)
+        if self.paper_scoring:
+            units[0].label = "supported" if units[0].score > threshold else "unsupported"
         summary = score_summary(units, threshold)
         return Signal(
             name=name,

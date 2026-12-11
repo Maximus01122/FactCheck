@@ -1,0 +1,56 @@
+{
+  "dataset": "VitaminC",
+  "revision": "be6febb761b0b2807687e61e0b5282e459df2fa0",
+  "seed": 20261129,
+  "filter_revision_type": "real",
+  "partitions": {
+    "development": {
+      "partition": "development",
+      "rows": 40,
+      "cases": 13,
+      "pages": 13,
+      "labels": {
+        "SUPPORTS": 20,
+        "NOT ENOUGH INFO": 8,
+        "REFUTES": 12
+      }
+    },
+    "train": {
+      "partition": "train",
+      "rows": 200,
+      "cases": 70,
+      "pages": 70,
+      "labels": {
+        "SUPPORTS": 96,
+        "REFUTES": 52,
+        "NOT ENOUGH INFO": 52
+      }
+    },
+    "validation": {
+      "partition": "validation",
+      "rows": 40,
+      "cases": 13,
+      "pages": 13,
+      "labels": {
+        "SUPPORTS": 20,
+        "NOT ENOUGH INFO": 10,
+        "REFUTES": 10
+      }
+    },
+    "test": {
+      "partition": "test",
+      "rows": 100,
+      "cases": 33,
+      "pages": 32,
+      "labels": {
+        "SUPPORTS": 50,
+        "NOT ENOUGH INFO": 26,
+        "REFUTES": 24
+      }
+    }
+  },
+  "note": "Subsampled inside official HF files; case_id groups kept intact.",
+  "profile": "smoke",
+  "output_sha256": "006f065791b58e7c721edbbefde198f4a4ed11753ae1a2bb9f8760abc8506d35",
+  "example_count": 380
+}

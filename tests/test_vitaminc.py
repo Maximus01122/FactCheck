@@ -41,56 +41,38 @@ def test_group_sample_exact_seeded_and_complete():
         sample_complete_cases(rows, 3, 42)
 
 
-def test_prepare_vitaminc_only_real_test_cases(tmp_path, monkeypatch):
-    import shutil
-
-    rows = native_rows()
-    rows.append(rows[0] | {"unique_id": "synthetic_1", "case_id": "synthetic", "revision_type": "synthetic"})
-    raw = tmp_path / "native.jsonl"
-    write_jsonl(raw, rows)
-    lock = tmp_path / "source.lock.json"
-    write_json(
-        lock,
-        {
-            "repo_id": "tals/vitaminc",
-            "path": "test.jsonl",
-            "revision": "a" * 40,
-            "url": "https://example.invalid/test.jsonl",
-            "sha256": file_hash(raw),
-        },
-    )
-
-    def fake_download(url, dest, sha):
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(raw, dest)
-        return dest
-
-    monkeypatch.setattr("factcheck.data.download", fake_download)
+def test_prepare_requires_custom_jsonl(tmp_path):
     config = Experiment(
         project_root=str(tmp_path),
         judge=ModelSpec(id="fixture"),
-        conditions={"J0": []},
-        data={
-            "provider": "vitaminc",
-            "source_lock": str(lock),
-            "source_split": "test",
-            "sample_size": 6,
-            "revision_types": ["real"],
-            "sample_seed": 42,
-        },
+        conditions={"M0": []},
+        condition_prompts={"M0": "prompts/m0.txt"},
+        data={},
+    )
+    with pytest.raises(ValueError, match="custom_jsonl"):
+        prepare(config)
+
+
+def test_prepare_partitions_custom_jsonl(tmp_path, example):
+    from factcheck.schema import Split
+
+    canonical = tmp_path / "canonical.jsonl"
+    rows = [example.model_copy(update={"id": "dev", "split": Split.DEVELOPMENT})]
+    write_jsonl(canonical, rows)
+    config = Experiment(
+        project_root=str(tmp_path),
+        judge=ModelSpec(id="fixture"),
+        conditions={"M0": []},
+        condition_prompts={"M0": "prompts/m0.txt"},
+        data={"custom_jsonl": str(canonical)},
     )
     counts = prepare(config)
-    assert counts["pilot_evaluation"]["examples"] == 6
-    assert counts["train"]["examples"] == counts["validation"]["examples"] == counts["test"]["examples"] == 0
-    examples = load_examples(config, "pilot_evaluation")
-    assert {e.gold.label for e in examples} == set(LABELS)
-    assert all(
-        e.metadata["original_split"] == "test" and e.metadata["revision_type"] == "real" for e in examples
-    )
+    assert counts["development"]["examples"] == 1
+    examples = load_examples(config, "development")
     payload = json.dumps(prompt_messages("classify", examples[0], {}))
-    assert "NEVER_IN_PROMPT" not in payload and "original_split" not in payload
+    assert "original_split" not in payload
     assert set(examples[0].judge_input()) == {"claim", "source"}
-    with pytest.raises(ValueError, match="cannot be used for training"):
+    with pytest.raises(ValueError, match="training/validation"):
         training_examples(config)
 
 

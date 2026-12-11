@@ -15,7 +15,7 @@ def example():
         dataset="synthetic",
         source_id="one",
         group_id="one",
-        split=Split.PILOT,
+        split=Split.DEVELOPMENT,
         question="When did Ada arrive?",
         claim="Ada arrived in 2020.",
         evidence=[Evidence(id="source", text="Ada arrived in 2020.")],
@@ -25,9 +25,10 @@ def example():
 
 @pytest.fixture
 def project(tmp_path, example):
+    root = Path(__file__).resolve().parents[1]
     (tmp_path / "prompts").mkdir()
-    source = Path(__file__).resolve().parents[1] / "prompts/judge.txt"
-    (tmp_path / "prompts/judge.txt").write_text(source.read_text())
+    for name in ("m0.txt", "m1.txt", "m2.txt"):
+        (tmp_path / "prompts" / name).write_text((root / "prompts" / name).read_text())
     (tmp_path / "src").mkdir()
     (tmp_path / "src/version.py").write_text("VERSION=1\n")
     rows = []
@@ -51,7 +52,8 @@ def project(tmp_path, example):
     config = Experiment(
         project_root=str(tmp_path),
         judge=ModelSpec(id="test/local", revision="a" * 40, device="cpu"),
-        conditions={"J0": []},
+        conditions={"M0": []},
+        condition_prompts={"M0": "prompts/m0.txt"},
         data={"custom_jsonl": "canonical.jsonl"},
         bootstrap_samples=20,
     )

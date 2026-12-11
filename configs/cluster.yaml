@@ -1,8 +1,12 @@
-extends: pilot.yaml
-name: vitaminc_1000_cluster
+extends: base.yaml
+name: evidence_conditioned_judge_cluster
 judge:
   device: cuda
 verifiers:
+  lynx:
+    models:
+      model:
+        device: cuda
   minicheck:
     models:
       model:

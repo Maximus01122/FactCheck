@@ -5,9 +5,9 @@
     "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
   },
   "minicheck.model": {
-    "id": "lytang/MiniCheck-Flan-T5-Large",
-    "requested_revision": "96eafd01cee2d16cf81aaa2fb226b14f422a37b3",
-    "revision": "96eafd01cee2d16cf81aaa2fb226b14f422a37b3"
+    "id": "bespokelabs/Bespoke-MiniCheck-7B",
+    "requested_revision": "1ed7786bcda3fa1dc35f7c4ed9e3f36b785d33b8",
+    "revision": "1ed7786bcda3fa1dc35f7c4ed9e3f36b785d33b8"
   },
   "alignscore.model": {
     "id": "yzha/AlignScore",
@@ -43,5 +43,10 @@
     "id": "facebook/bart-large",
     "requested_revision": "cb48c1365bd826bd521f650dc2e0940aee54720c",
     "revision": "cb48c1365bd826bd521f650dc2e0940aee54720c"
+  },
+  "lynx.model": {
+    "id": "PatronusAI/Llama-3-Patronus-Lynx-8B-Instruct",
+    "requested_revision": "5523f869eb5eecb4bca417b6e6d3532e746a9664",
+    "revision": "5523f869eb5eecb4bca417b6e6d3532e746a9664"
   }
 }

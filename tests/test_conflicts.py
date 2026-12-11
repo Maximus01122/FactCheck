@@ -168,7 +168,7 @@ def test_bootstrap_resamples_whole_article_groups(tmp_path, example):
 def test_judge_transitions_include_invalid_outputs_and_validate_pairing(tmp_path, example):
     cfg = config(tmp_path)
     examples, signals = cases(example)
-    left, right = predictions(examples, "J0"), predictions(examples, "JE")
+    left, right = predictions(examples, "M0"), predictions(examples, "M2")
     left[0].update(status="error", prediction=None, schema_valid=False)
     right[1].update(status="error", prediction=None, schema_valid=False)
     rows = conflict_examples(cfg, examples, signals, ["a", "b"], left, right)

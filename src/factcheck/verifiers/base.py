@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import time
+from hashlib import sha256
 from pathlib import Path
 
 from ..io import digest, file_hash, read_jsonl, write_json, write_jsonl
@@ -25,7 +26,7 @@ def signal_identity(config, lock, name, worker_identity=None):
         root / p for p in ("models.py", "schema.py", "io.py", "resources.py", "runtime.py")
     ]
     code = {str(p.relative_to(root)): file_hash(p) for p in sources}
-    return {
+    identity = {
         "spec": spec.model_dump(mode="json"),
         "seed": config.seed,
         "deterministic_algorithms": config.deterministic_algorithms,
@@ -33,6 +34,16 @@ def signal_identity(config, lock, name, worker_identity=None):
         "environment": environment(),
         "worker": worker_identity,
     }
+
+    if spec.backend in {"alignscore", "minicheck"} and spec.options.get("scoring") == "paper":
+        from nltk.data import find
+
+        punkt = find("tokenizers/punkt_tab/english/")
+        identity["sentence_tokenizer_data"] = {}
+        for filename in ("abbrev_types.txt", "collocations.tab", "ortho_context.tab", "sent_starters.txt"):
+            with punkt.join(filename).open() as stream:
+                identity["sentence_tokenizer_data"][filename] = sha256(stream.read()).hexdigest()
+    return identity
 
 
 def cache_key(example, identity):
@@ -46,6 +57,14 @@ def make_verifier(spec, config):
         from .external import ExternalVerifier
 
         return ExternalVerifier(spec, config)
+    if spec.backend == "minicheck" and spec.models["model"].id == "bespokelabs/Bespoke-MiniCheck-7B":
+        from .minicheck import BespokeMiniCheck
+
+        return BespokeMiniCheck(spec, config)
+    if spec.backend == "lynx":
+        from .lynx import Lynx
+
+        return Lynx(spec, config)
     registry = {
         "minicheck": MiniCheck,
         "refchecker": RefChecker,

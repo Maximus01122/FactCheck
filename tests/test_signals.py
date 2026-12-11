@@ -53,10 +53,10 @@ def test_persistent_signal_cache_and_stale_feature_guard(project, example, monke
     features, identity = score_examples(project, [example], {}, ["cue"])
     score_examples(project, [example], {}, ["cue"])
     assert Cue.calls == 1
-    save_features(project, "pilot_evaluation", [example], features, identity)
+    save_features(project, "development", [example], features, identity)
     # Changing the judge does not require computing the same verifiers again.
     project.judge = project.judge.model_copy(update={"revision": "b" * 40})
-    saved, _ = load_features(project, "pilot_evaluation", [example], {}, ["cue"])
+    saved, _ = load_features(project, "development", [example], {}, ["cue"])
     assert saved[example.id]["cue"].score == 0.7
     project.prompt_signal_scales = {"cue": "0-1; higher=better"}
     score_examples(project, [example], {}, ["cue"])
@@ -66,10 +66,10 @@ def test_persistent_signal_cache_and_stale_feature_guard(project, example, monke
     assert Cue.calls == 1
     changed_units = example.model_copy(update={"sentences": ["Ada arrived", "in 2020."]})
     with pytest.raises(ValueError, match="Stale feature input"):
-        load_features(project, "pilot_evaluation", [changed_units], {}, ["cue"])
+        load_features(project, "development", [changed_units], {}, ["cue"])
     project.verifiers["cue"].options["threshold"] = 0.6
     with pytest.raises(ValueError, match="Stale"):
-        load_features(project, "pilot_evaluation", [example], {}, ["cue"])
+        load_features(project, "development", [example], {}, ["cue"])
     score_examples(project, [example], {}, ["cue"])
     assert Cue.calls == 2
     score_examples(project, [example.model_copy(update={"claim": "A changed claim."})], {}, ["cue"])

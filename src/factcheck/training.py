@@ -19,11 +19,9 @@ def training_examples(config):
     if any(e.split not in (Split.TRAIN, Split.VALIDATION) for e in all_rows):
         raise ValueError("Training accepts train/validation examples only")
     if not parts["train"] or not parts["validation"]:
-        raise ValueError(
-            "No training/validation data: the VitaminC test-origin pilot cannot be used for training"
-        )
+        raise ValueError("No training/validation data in prepared partitions")
     # Verify against every held-out partition, even with a manually replaced training file.
-    for s in ("development", "pilot_evaluation", "external_transfer", "test"):
+    for s in ("development", "external_transfer", "test"):
         all_rows += load_examples(config, s)
     validate_splits(all_rows)
     return parts
@@ -33,7 +31,7 @@ def training_messages(config, parts, lock):
     condition = config.training.condition
     if condition not in config.conditions:
         raise ValueError(f"Unknown training condition: {condition}")
-    template = config.path(config.prompt).read_text()
+    template = config.prompt_path(condition).read_text()
     names = config.conditions[condition]
     output, identities = {}, {}
     for split, examples in parts.items():
@@ -259,7 +257,7 @@ def train(config, resume_run=None):
     inputs = {
         "data": {s: file_hash(config.path(config.artifacts_dir) / "data" / f"{s}.jsonl") for s in parts},
         "features": identities,
-        "prompt": file_hash(config.path(config.prompt)),
+        "prompt": file_hash(config.prompt_path(t.condition)),
         "preferences": {p: file_hash(config.path(p)) for p in t.preference_predictions},
     }
     run = create_run(config, t.method, inputs, lock, resume_run)
