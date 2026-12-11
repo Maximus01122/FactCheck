@@ -7,7 +7,7 @@ sources:
     splits: [train, dev, test]
 
   - type: ragtruth
-    root: data/upstream/RAGTruth
+    root: data/upstream/RAGTruth/dataset
     task_types: [QA, Summary]
     quality: good
 
@@ -16,7 +16,7 @@ sources:
     splits: [train, dev]
 
   - type: halueval
-    root: data/upstream/HaluEval
+    root: data/upstream/HaluEval/data
     seed: 20261129
     val_fraction: 0.1
     summarization: true

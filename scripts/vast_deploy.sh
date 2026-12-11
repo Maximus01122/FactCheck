@@ -31,6 +31,12 @@ clone_if_missing RAGTruth "https://github.com/ParticleMedia/RAGTruth.git"
 clone_if_missing scifact "https://github.com/allenai/scifact.git"
 clone_if_missing HaluEval "https://github.com/RUCAIBox/HaluEval.git"
 
+if [[ ! -f data/upstream/scifact/data/corpus.jsonl ]]; then
+  echo "Downloading SciFact data release..."
+  curl -fsSL "https://scifact.s3-us-west-2.amazonaws.com/release/latest/data.tar.gz" -o /tmp/scifact-data.tar.gz
+  tar -xzf /tmp/scifact-data.tar.gz -C data/upstream/scifact
+fi
+
 bash scripts/vast_setup.sh 2>&1 | tee artifacts/cluster/vast_setup.log
 nohup bash scripts/vast_rq1_verifier_runs.sh >> artifacts/vast_rq1_logs/nohup.log 2>&1 &
 echo "deploy started; scorer pid $! ; tail -f artifacts/vast_rq1_logs/master.log"

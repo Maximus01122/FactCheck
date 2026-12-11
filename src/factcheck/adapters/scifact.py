@@ -55,8 +55,14 @@ def load_scifact(
 
     examples: list[Example] = []
     for split_name in splits:
-        path = data_dir / f"claims_{split_name}.json"
-        claims = read_json(path)
+        json_path = data_dir / f"claims_{split_name}.json"
+        jsonl_path = data_dir / f"claims_{split_name}.jsonl"
+        if json_path.is_file():
+            claims = read_json(json_path)
+        elif jsonl_path.is_file():
+            claims = read_jsonl_file(jsonl_path)
+        else:
+            raise FileNotFoundError(f"SciFact claims file not found for split {split_name}: {data_dir}")
         split = map_split_name("dev" if split_name == "dev" else split_name)
         for claim in claims:
             if "label" not in claim and not claim.get("evidence"):
