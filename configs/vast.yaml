@@ -1,0 +1,8 @@
+extends: cluster.yaml
+name: evidence_conditioned_judge_vast
+evaluation:
+  # RQ1 verifier precompute includes official test partitions (WiCE/RAGTruth test, SciFact dev).
+  phase: final
+  allow_signal_errors: true
+data:
+  custom_jsonl: data/rq1_od_benchmarks.jsonl

@@ -1,0 +1,22 @@
+# RQ1 OOD benchmarks (planning/README.md §4.1): WiCE, RAGTruth, SciFact, HaluEval.
+# Build: PYTHONPATH=src python scripts/build_benchmark_bundle.py --spec data/benchmark_bundle_rq1.yaml --output data/rq1_od_benchmarks.jsonl
+sources:
+  - type: wice
+    root: data/upstream/wice/data
+    variant: subclaim
+    splits: [train, dev, test]
+
+  - type: ragtruth
+    root: data/upstream/RAGTruth
+    task_types: [QA, Summary]
+    quality: good
+
+  - type: scifact
+    root: data/upstream/scifact/data
+    splits: [train, dev]
+
+  - type: halueval
+    root: data/upstream/HaluEval
+    seed: 20261129
+    val_fraction: 0.1
+    summarization: true
