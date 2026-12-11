@@ -1,7 +1,7 @@
 """Real-model integration checks on ten fixed VitaminC validation examples.
 
 Model checks run under Slurm; --conflicts reuses saved outputs without inference.
-These checks never modify pilot data, fit thresholds, or measure quality on ten examples.
+These checks never fit thresholds or report benchmark quality on ten examples.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from factcheck.config import load_config
 from factcheck.conflicts import write_conflict_analysis
-from factcheck.data import load_examples, vitaminc_example
+from factcheck.data import vitaminc_example
 from factcheck.io import digest, file_hash, read_jsonl, write_json, write_jsonl
 from factcheck.prompts import parse_judgment, prompt_messages
 from factcheck.models import HFJudge
@@ -25,14 +25,14 @@ from factcheck.runtime import code_identity, environment, seed_all
 from factcheck.schema import Example, LABELS, Prediction, Signal, Split
 from factcheck.verifiers.base import score_examples, signal_identity
 
+BASELINE = "M0"
+SIGNALS = "M2"
+
 
 def sample(config, root):
     target = root / "examples.jsonl"
     manifest_path = root / "sample_manifest.json"
     source_lock = json.loads(config.path("data/readiness_source.lock.json").read_text())
-    pilot = load_examples(config, "pilot_evaluation")
-    pilot_groups = {e.group_id for e in pilot}
-    pilot_inputs = {digest(e.judge_input()) for e in pilot}
     if target.exists():
         manifest = json.loads(manifest_path.read_text())
         if file_hash(target) != manifest["examples_sha256"]:
@@ -40,14 +40,12 @@ def sample(config, root):
         selected = [Example.model_validate(x) for x in read_jsonl(target)]
         if manifest["source_sha256"] != source_lock["sha256"]:
             raise ValueError("Readiness source revision changed")
-        if any(e.group_id in pilot_groups or digest(e.judge_input()) in pilot_inputs for e in selected):
-            raise ValueError("Readiness examples overlap current pilot")
         return selected
     url = source_lock["url"]
     raw = root / "dev.jsonl"
     download(url, raw, source_lock["sha256"])
     candidates = [
-        vitaminc_example(row, original_split="dev").model_copy(update={"split": Split.DEVELOPMENT})
+        vitaminc_example(row, original_split="dev", split=Split.DEVELOPMENT)
         for row in read_jsonl(raw)
         if row["revision_type"] == "real"
     ]
@@ -56,15 +54,8 @@ def sample(config, root):
     selected = []
     groups = set()
     for label, count in zip(LABELS, (4, 3, 3)):
-        eligible = (
-            e
-            for e in candidates
-            if e.gold.label == label
-            and e.group_id not in pilot_groups
-            and digest(e.judge_input()) not in pilot_inputs
-        )
-        for e in eligible:
-            if e.group_id in groups:
+        for e in candidates:
+            if e.gold.label != label or e.group_id in groups:
                 continue
             selected.append(e)
             groups.add(e.group_id)
@@ -85,15 +76,14 @@ def sample(config, root):
             "selected_ids": [e.id for e in selected],
             "source_split": "dev",
             "revision_type": "real",
-            "excluded_pilot_pages": True,
-            "purpose": "Technical real-model checks only; not pilot results or threshold fitting",
+            "purpose": "Technical real-model checks only; not benchmark evaluation or threshold fitting",
         },
     )
     return selected
 
 
 def analyze_saved_conflicts(config, root, examples):
-    names = config.conditions[config.evaluation.get("pilot_ensemble", "JE")]
+    names = config.conditions[SIGNALS]
     signals = {e.id: {} for e in examples}
     sources = {"examples.jsonl": file_hash(root / "examples.jsonl")}
     for name in names:
@@ -110,10 +100,7 @@ def analyze_saved_conflicts(config, root, examples):
             signals[row["example_id"]][name] = Signal.model_validate(row["signal"])
         sources[path.name] = file_hash(path)
     predictions = {}
-    for condition in (
-        config.evaluation.get("pilot_baseline", "J0"),
-        config.evaluation.get("pilot_ensemble", "JE"),
-    ):
+    for condition in (BASELINE, SIGNALS):
         path = root / f"judge_{condition}.jsonl"
         stored = read_jsonl(path)
         indexed = {r["example_id"]: r for r in stored}
@@ -123,7 +110,7 @@ def analyze_saved_conflicts(config, root, examples):
         for e in examples:
             r = indexed[e.id]
             expected = prompt_messages(
-                config.path(config.prompt).read_text(),
+                config.prompt_path(condition).read_text(),
                 e,
                 {n: signals[e.id][n] for n in config.conditions[condition]},
                 config.prompt_signal_scales,
@@ -180,16 +167,16 @@ def analyze_saved_conflicts(config, root, examples):
         provenance={
             "source_files": sources,
             "readiness_adapter_sha256": file_hash(Path(__file__)),
-            "purpose": "Ten development checks only; not the 1000-case pilot",
+            "purpose": "Ten development checks only; not a benchmark evaluation",
         },
     )
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(__doc__)
-    p.add_argument("--config", default="configs/pilot.yaml")
+    p.add_argument("--config", default="configs/base.yaml")
     p.add_argument("--verifier")
-    p.add_argument("--judge", choices=["J0", "JE"])
+    p.add_argument("--judge", choices=["M0", "M1", "M2"])
     p.add_argument("--prepare", action="store_true")
     p.add_argument("--assemble", action="store_true")
     p.add_argument("--conflicts", action="store_true", help="Analyse saved checks without model inference")
@@ -212,17 +199,15 @@ def main(argv=None):
         print(analyze_saved_conflicts(config, root, examples), flush=True)
         return
     if args.all:
-        # Keep the imported Transformers registry warm on the shared filesystem,
-        # while model.close() still frees each model before the following stage.
-        stages = [["--judge", "J0"]]
-        stages += [["--verifier", name] for name in config.conditions[config.evaluation["pilot_ensemble"]]]
-        stages += [["--assemble"], ["--judge", "JE"]]
+        stages = [["--judge", "M0"]]
+        stages += [["--verifier", name] for name in config.conditions[SIGNALS]]
+        stages += [["--assemble"], ["--judge", "M2"]]
         for stage in stages:
             print(f"Readiness stage: {' '.join(stage)}", flush=True)
             main(["--config", args.config, *stage])
         return
     if args.prepare:
-        print(f"Prepared {len(examples)} real validation examples outside pilot pages", flush=True)
+        print(f"Prepared {len(examples)} real validation examples", flush=True)
         return
     if args.judge:
         rows = []
@@ -238,7 +223,7 @@ def main(argv=None):
         try:
             for e in examples:
                 messages = prompt_messages(
-                    config.path(config.prompt).read_text(),
+                    config.prompt_path(condition).read_text(),
                     e,
                     signals[e.id],
                     config.prompt_signal_scales,
@@ -273,7 +258,7 @@ def main(argv=None):
             raise SystemExit(1)
         return
     if args.assemble:
-        names = config.conditions[config.evaluation["pilot_ensemble"]]
+        names = config.conditions[SIGNALS]
         lock = resolve_models(config)
         all_signals = {e.id: {} for e in examples}
         summaries = {}
@@ -300,7 +285,7 @@ def main(argv=None):
             if set(signals) != set(names):
                 raise ValueError(f"Incomplete signals for {e.id}")
             messages = prompt_messages(
-                config.path(config.prompt).read_text(),
+                config.prompt_path(condition).read_text(),
                 e,
                 signals,
                 config.prompt_signal_scales,

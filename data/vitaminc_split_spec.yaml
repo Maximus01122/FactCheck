@@ -1,0 +1,44 @@
+# Frozen VitaminC thesis split (build with scripts/build_vitaminc_split.py).
+# Stays inside official HF train/dev/test files — only subsampling, never remerging splits.
+revision: be6febb761b0b2807687e61e0b5282e459df2fa0
+seed: 20261129
+filter_revision_type: real
+
+# Default profile (~18k rows total real): matches planning/README dev+train budgets and
+# keeps 7-verifier scoring tractable on a cluster. Most case_id groups have 4 rows.
+profiles:
+  thesis_default:
+    development:
+      lock: data/readiness_source.lock.json
+      rows: 2000
+    train:
+      lock: data/vitaminc_train.lock.json
+      rows: 10000
+    validation:
+      lock: data/vitaminc_train.lock.json
+      rows: 1000
+      disjoint_from: train
+    test:
+      lock: data/vitaminc_source.lock.json
+      rows: 5000
+
+  smoke:
+    development:
+      lock: data/readiness_source.lock.json
+      rows: 40
+    train:
+      lock: data/vitaminc_train.lock.json
+      rows: 200
+    validation:
+      lock: data/vitaminc_train.lock.json
+      rows: 40
+      disjoint_from: train
+    test:
+      lock: data/vitaminc_source.lock.json
+      rows: 100
+
+  # Full official real test (~34.5k rows) for evaluation.phase: final only — expensive.
+  official_test_real:
+    test:
+      lock: data/vitaminc_source.lock.json
+      rows: null

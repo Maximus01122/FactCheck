@@ -126,6 +126,15 @@ class Backend:
             folder = snapshot_download(ms["id"], revision=ms["revision"], ignore_patterns=["*.whl", "*.md"])
             self.model = spacy.load(folder, disable=["parser", "lemmatizer", "attribute_ruler"])
             self.identity["weights"] = {"model_revision": ms["revision"], "files": tree_hash(Path(folder))}
+        elif self.spec["backend"] == "minicheck":
+            from bespoke_minicheck import BespokeMiniCheck
+
+            self.minicheck = BespokeMiniCheck(self.spec)
+            self.identity["weights"] = {
+                "model_revision": self.minicheck.ms["revision"],
+                "files": tree_hash(Path(self.minicheck.folder)),
+            }
+            self.identity["minicheck_worker_sha256"] = file_hash(Path(__file__).with_name("bespoke_minicheck.py"))
         elif self.spec["backend"] == "alignscore":
             from huggingface_hub import hf_hub_download, snapshot_download
 
@@ -177,6 +186,8 @@ class Backend:
                 {"text": e.text, "label": e.label_, "start": e.start_char, "end": e.end_char}
                 for e in self.model(request["text"]).ents
             ]
+        if self.spec["backend"] == "minicheck":
+            return self.minicheck.score(request)
         if self.spec["backend"] == "alignscore":
             if self.model is None:
                 from alignscore.model import BERTAlignModel
@@ -193,15 +204,23 @@ class Backend:
             scores = []
             batch_size = self.options.get("batch_size", 8)
             for start in range(0, len(request["claims"]), batch_size):
-                encoded = self.tokenizer(
-                    request["contexts"][start : start + batch_size],
-                    request["claims"][start : start + batch_size],
-                    padding=True,
-                    truncation=False,
-                    return_tensors="pt",
-                )
-                if encoded["input_ids"].shape[1] > self.spec["models"]["model"]["max_input_tokens"]:
-                    raise ValueError("AlignScore input exceeds token limit; no truncation performed")
+                contexts = request["contexts"][start : start + batch_size]
+                claims = request["claims"][start : start + batch_size]
+                limit = self.spec["models"]["model"]["max_input_tokens"]
+                if self.options.get("scoring") == "paper":
+                    # Original AlignScore preserves the claim first and retries with
+                    # longest-first truncation if the claim itself cannot fit.
+                    kwargs = {"padding": "max_length", "max_length": limit, "return_tensors": "pt"}
+                    try:
+                        encoded = self.tokenizer(contexts, claims, truncation="only_first", **kwargs)
+                    except (ValueError, RuntimeError):
+                        encoded = self.tokenizer(contexts, claims, truncation=True, **kwargs)
+                else:
+                    encoded = self.tokenizer(
+                        contexts, claims, padding=True, truncation=False, return_tensors="pt"
+                    )
+                    if encoded["input_ids"].shape[1] > limit:
+                        raise ValueError("AlignScore input exceeds token limit; no truncation performed")
                 encoded = {k: v.to(self.device) for k, v in encoded.items()}
                 with torch.no_grad():
                     # Official NLI head: index 0 is entailment. The public score(nli) wrapper

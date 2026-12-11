@@ -15,7 +15,6 @@ class Split(str, Enum):
     TRAIN = "train"
     VALIDATION = "validation"
     DEVELOPMENT = "development"
-    PILOT = "pilot_evaluation"
     TRANSFER = "external_transfer"
     TEST = "test"
 

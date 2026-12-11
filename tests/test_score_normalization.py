@@ -71,7 +71,8 @@ def test_evaluation_sends_normalized_score_and_retains_raw_result(project, monke
     from factcheck.data import load_examples
 
     project.verifiers = {"qafacteval": VerifierSpec(backend="fixture")}
-    project.conditions = {"J0": [], "JE": ["qafacteval"]}
+    project.conditions = {"M0": [], "M1": ["qafacteval"]}
+    project.condition_prompts = {"M0": "prompts/m0.txt", "M1": "prompts/m1.txt"}
     project.prompt_signal_scales = {"qafacteval": "0-1; higher=more consistent"}
     project.prompt_score_normalization = {"qafacteval": ScoreNormalization(input_min=0, input_max=5)}
     examples = load_examples(project, "development")
@@ -97,7 +98,7 @@ def test_evaluation_sends_normalized_score_and_retains_raw_result(project, monke
         def close(self):
             pass
 
-    run = evaluate(project, "development", ["JE"], judge_factory=Judge)
+    run = evaluate(project, "development", ["M1"], judge_factory=Judge)
     for row in read_jsonl(run / "predictions.jsonl"):
         assert row["status"] == "ok"
         assert row["signals"]["qafacteval"]["score"] == 2.1
@@ -106,5 +107,5 @@ def test_evaluation_sends_normalized_score_and_retains_raw_result(project, monke
             "score": pytest.approx(0.42),
             "clipped": False,
         }
-    result = json.loads((run / "metrics.json").read_text())["by_condition_and_dataset"]["JE/synthetic"]
+    result = json.loads((run / "metrics.json").read_text())["by_condition_and_dataset"]["M1/synthetic"]
     assert result["prompt_score_normalization"]["qafacteval"]["clipped_scores"] == 0

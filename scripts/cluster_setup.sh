@@ -49,8 +49,17 @@ case "$mode" in
         .venv/bin/python -m pip install --timeout 120 --upgrade pip
         .venv/bin/python -m pip install --timeout 120 -e '.[models,train,test,workers]'
         .venv/bin/python -m pip check
+        .venv/bin/python -m nltk.downloader -q -d "$NLTK_DATA" punkt_tab
         .venv/bin/python -m pip freeze > artifacts/cluster/main-requirements.txt
         .venv/bin/python -c 'import torch; print(torch.__version__, torch.version.cuda, "GPU available:", torch.cuda.is_available())'
+        ;;
+    minicheck)
+        python_bin="$(python_runtime 3.12 "${FACTCHECK_PYTHON:-python3.12}")"
+        make_venv "$python_bin" .venvs/minicheck
+        .venvs/minicheck/bin/python -m pip install --timeout 120 --upgrade pip
+        .venvs/minicheck/bin/python -m pip install --timeout 120 -r workers/minicheck-requirements.txt
+        .venvs/minicheck/bin/python -m pip check
+        .venvs/minicheck/bin/python -m pip freeze > artifacts/cluster/minicheck-requirements.txt
         ;;
     alignscore)
         python_bin="$(python_runtime 3.10 "${FACTCHECK_LEGACY_PYTHON:-python3.10}")"
@@ -84,5 +93,5 @@ case "$mode" in
         .venvs/qafacteval/bin/python -m pip check
         .venvs/qafacteval/bin/python -m pip freeze > artifacts/cluster/qafacteval-requirements.txt
         ;;
-    *) echo "Modes: main, alignscore, qafacteval, prepare, models [--keys KEY ...], qa-models" >&2; exit 2 ;;
+    *) echo "Modes: main, minicheck, alignscore, qafacteval, prepare, models [--keys KEY ...], qa-models" >&2; exit 2 ;;
 esac

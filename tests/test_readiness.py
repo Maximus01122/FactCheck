@@ -6,7 +6,7 @@ import pytest
 
 from factcheck.config import ConflictAnalysisSpec, SupportDecisionRule, VerifierSpec
 from factcheck.io import file_hash, read_jsonl, write_json, write_jsonl
-from factcheck.pilot import preflight_workers
+from factcheck.runtime import preflight_workers
 from factcheck.schema import Evidence, Signal
 from factcheck.verifiers.base import score_examples
 
@@ -19,7 +19,7 @@ def script_module(name):
     return module
 
 
-def test_readiness_sample_is_real_and_excludes_pilot_pages(project, monkeypatch):
+def test_readiness_sample_is_real_vitaminc_dev(project, monkeypatch):
     script = script_module("check_readiness")
     root = project.path("artifacts/readiness")
     root.mkdir(parents=True)
@@ -30,7 +30,7 @@ def test_readiness_sample_is_real_and_excludes_pilot_pages(project, monkeypatch)
                 {
                     "unique_id": f"{label}_{i}",
                     "case_id": f"{label}_{i}",
-                    "page": "excluded" if i < 2 else f"{label}_{i}",
+                    "page": f"{label}_{i}",
                     "claim": f"Claim {i}",
                     "evidence": f"Evidence {i}",
                     "label": label,
@@ -44,8 +44,6 @@ def test_readiness_sample_is_real_and_excludes_pilot_pages(project, monkeypatch)
         project.path("data/readiness_source.lock.json"),
         {"url": "https://fixture.invalid/dev.jsonl", "revision": "a" * 40, "sha256": checksum},
     )
-    pilot = script.vitaminc_example(rows[0])
-    monkeypatch.setattr(script, "load_examples", lambda *args: [pilot])
     received = []
     monkeypatch.setattr(script, "download", lambda url, path, sha: received.append(sha))
     selected = script.sample(project, root)
@@ -54,7 +52,6 @@ def test_readiness_sample_is_real_and_excludes_pilot_pages(project, monkeypatch)
     assert all(
         e.metadata["revision_type"] == "real"
         and e.metadata["original_split"] == "dev"
-        and e.group_id != pilot.group_id
         for e in selected
     )
     assert len([e for e in selected if e.gold.label == "SUPPORTS"]) == 4
@@ -86,8 +83,11 @@ for line in sys.stdin:
 
 def test_model_download_avoids_duplicate_weight_formats():
     script = script_module("download_models")
-    assert "pytorch_model.bin" in script.patterns("minicheck.model")["allow_patterns"]
-    assert "*.safetensors" not in script.patterns("minicheck.model")["allow_patterns"]
+    bespoke = script.patterns("minicheck.model", "bespokelabs/Bespoke-MiniCheck-7B")["allow_patterns"]
+    assert "*.safetensors" in bespoke and "*.py" in bespoke and "*.model" in bespoke
+    assert "pytorch_model.bin" not in bespoke
+    legacy = script.patterns("minicheck.model", "lytang/MiniCheck-Flan-T5-Large")["allow_patterns"]
+    assert "pytorch_model.bin" in legacy and "*.safetensors" not in legacy
     assert script.patterns("alignscore.model")["allow_patterns"] == ["AlignScore-large.ckpt"]
     assert "*.whl" in script.patterns("entities.model")["ignore_patterns"]
 
@@ -112,7 +112,8 @@ def test_entity_worker_is_included_in_preflight(project):
 
 def test_saved_readiness_conflicts_preserve_invalid_judge_output_without_loading_models(project, example):
     script = script_module("check_readiness")
-    project.conditions = {"J0": [], "JE": ["a", "b"]}
+    project.conditions = {"M0": [], "M2": ["a", "b"]}
+    project.condition_prompts = {"M0": "prompts/m0.txt", "M2": "prompts/m2.txt"}
     project.verifiers = {n: VerifierSpec(backend="fixture") for n in ("a", "b")}
     project.conflict_analysis = ConflictAnalysisSpec(
         enabled=True,
@@ -137,11 +138,15 @@ def test_saved_readiness_conflicts_preserve_invalid_judge_output_without_loading
             },
         )
     for condition, text in (
-        ("J0", '{"label":"SUPPORTS","explanation":null,"evidence_ids":[]}'),
-        ("JE", '{"label":'),
+        ("M0", '{"label":"SUPPORTS","explanation":null,"evidence_ids":[]}'),
+        ("M2", '{"label":'),
     ):
         messages = script.prompt_messages(
-            project.path(project.prompt).read_text(), example, signals if condition == "JE" else {}, {}, {}
+            project.prompt_path(condition).read_text(),
+            example,
+            signals if condition == "M2" else {},
+            {},
+            {},
         )
         write_jsonl(
             root / f"judge_{condition}.jsonl",
@@ -150,7 +155,7 @@ def test_saved_readiness_conflicts_preserve_invalid_judge_output_without_loading
                     "example_id": example.id,
                     "condition": condition,
                     "messages": messages,
-                    "raw": {"text": text, "truncated": condition == "JE"},
+                    "raw": {"text": text, "truncated": condition == "M2"},
                 }
             ],
         )

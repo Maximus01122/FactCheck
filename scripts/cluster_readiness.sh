@@ -20,7 +20,7 @@ source scripts/stage_imports.sh
 export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 case "${1:-}" in
-    minicheck|alignscore|qafacteval|refchecker|entities|similarity)
+    minicheck|alignscore|qafacteval|refchecker|entities|similarity|lynx)
         .venv/bin/python scripts/check_readiness.py --config configs/cluster.yaml --verifier "$1"
         ;;
     assemble)

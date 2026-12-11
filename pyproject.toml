@@ -7,7 +7,7 @@ name = "factcheck-research"
 version = "0.2.0"
 description = "Evidence-conditioned judge experiments with auditable verifier signals"
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.10,<3", "PyYAML>=6.0,<7", "pysbd==0.3.4", "huggingface-hub>=1.0,<2", "numpy>=1.26,<3"]
+dependencies = ["pydantic>=2.10,<3", "PyYAML>=6.0,<7", "pysbd==0.3.4", "nltk==3.9.2", "huggingface-hub>=1.0,<2", "numpy>=1.26,<3"]
 
 [project.optional-dependencies]
 models = ["torch>=2.6,<3", "transformers==5.24.1", "accelerate>=1.5,<2", "sentencepiece>=0.2", "safetensors>=0.5", "spacy>=3.8,<3.9"]

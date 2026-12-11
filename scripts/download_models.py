@@ -13,7 +13,7 @@ from factcheck.io import file_hash, write_json
 from factcheck.resources import resolve_models
 
 
-def patterns(key):
+def patterns(key, model_id=None):
     if key == "entities.model":
         return {"ignore_patterns": ["*.whl", "*.md", ".gitattributes"]}
     if key == "alignscore.backbone":
@@ -29,16 +29,20 @@ def patterns(key):
         "vocab.*",
         "merges.txt",
     ]
-    if key in {"minicheck.model", "refchecker.checker", "qafacteval.backbone"}:
+    legacy_minicheck = key == "minicheck.model" and model_id == "lytang/MiniCheck-Flan-T5-Large"
+    if legacy_minicheck or key in {"refchecker.checker", "qafacteval.backbone"}:
         common += ["pytorch_model.bin"]
     else:
         common += ["*.safetensors", "*.safetensors.index.json"]
+    if key == "minicheck.model" and not legacy_minicheck:
+        # The pinned InternLM2 checkpoint includes custom architecture/tokenizer code.
+        common += ["*.py", "*.model"]
     return {"allow_patterns": common}
 
 
 def main():
     parser = argparse.ArgumentParser(__doc__)
-    parser.add_argument("--config", default="configs/pilot.yaml")
+    parser.add_argument("--config", default="configs/base.yaml")
     parser.add_argument("--keys", nargs="+", help="Lock keys, for example refchecker.extractor")
     parser.add_argument("--filenames", nargs="+", help="Fetch selected files only; no complete-model receipt")
     parser.add_argument("--offline", action="store_true", help="Verify the local cache without network")
@@ -58,7 +62,7 @@ def main():
                 revision=entry["revision"],
                 max_workers=2,
                 local_files_only=args.offline,
-                **({"allow_patterns": args.filenames} if args.filenames else patterns(key)),
+                **({"allow_patterns": args.filenames} if args.filenames else patterns(key, entry["id"])),
             )
         )
         if args.filenames:
@@ -66,7 +70,9 @@ def main():
                 f"Downloaded selected files for {key}; complete model validation still required", flush=True
             )
             continue
-        if key in {"judge", "refchecker.extractor"}:
+        if key in {"judge", "refchecker.extractor", "lynx.model"} or (
+            key == "minicheck.model" and entry["id"] == "bespokelabs/Bespoke-MiniCheck-7B"
+        ):
             indexes = list(root.glob("*.safetensors.index.json"))
             if len(indexes) != 1:
                 raise ValueError(f"Expected one shard index for {key}")

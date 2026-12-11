@@ -98,7 +98,7 @@ def test_real_sft_checkpoint_resume_and_dpo(project, local_model, monkeypatch):
 
     project.judge = ModelSpec(id=str(local_model), device="cpu", dtype="float32", max_input_tokens=4096)
     t = project.training
-    t.condition = "J0"
+    t.condition = "M0"
     t.max_length = 4096
     t.max_steps = 2
     t.gradient_accumulation_steps = 1
@@ -201,11 +201,11 @@ def test_qwen35_text_only_architecture(tmp_path, local_model, project):
     assert type(loaded).__name__ == "Qwen3_5ForConditionalGeneration"
     from factcheck.training import train
 
-    project.path(project.prompt).write_text("Assess support from the supplied evidence. Return JSON.")
+    project.prompt_path("M0").write_text("Assess support from the supplied evidence. Return JSON.")
 
     project.judge = ModelSpec(id=str(path), device="cpu", dtype="float32", max_input_tokens=4096)
     t = project.training
-    t.condition = "J0"
+    t.condition = "M0"
     t.max_steps = 1
     t.max_length = 4096
     t.gradient_accumulation_steps = 1

@@ -31,14 +31,14 @@ def test_evaluate_persists_and_resumes_without_regeneration(project, monkeypatch
         lambda c: {"judge": {"id": c.judge.id, "revision": c.judge.revision}},
     )
     FixtureJudge.calls = 0
-    run = evaluate(project, Split.PILOT, judge_factory=FixtureJudge)
+    run = evaluate(project, Split.DEVELOPMENT, judge_factory=FixtureJudge)
     rows = read_jsonl(run / "predictions.jsonl")
     assert len(rows) == 2 and all(r["gold"] and r["raw_response"] for r in rows)
     assert FixtureJudge.calls == 2
-    evaluate(project, Split.PILOT, resume_run=str(run), judge_factory=FixtureJudge)
+    evaluate(project, Split.DEVELOPMENT, resume_run=str(run), judge_factory=FixtureJudge)
     assert FixtureJudge.calls == 2
     assert (
-        json.loads((run / "metrics.json").read_text())["by_condition_and_dataset"]["J0/synthetic"]["accuracy"]
+        json.loads((run / "metrics.json").read_text())["by_condition_and_dataset"]["M0/synthetic"]["accuracy"]
         == 1.0
     )
 
@@ -80,6 +80,6 @@ def test_json_syntax_and_schema_are_measured_separately(project, monkeypatch):
     results = read_jsonl(run / "predictions.jsonl")
     assert all(r["json_valid"] for r in results)
     assert sum(r["schema_valid"] for r in results) == 1
-    metrics = json.loads((run / "metrics.json").read_text())["by_condition_and_dataset"]["J0/synthetic"]
+    metrics = json.loads((run / "metrics.json").read_text())["by_condition_and_dataset"]["M0/synthetic"]
     assert metrics["json_valid_rate"] == 1.0 and metrics["schema_valid_rate"] == 0.5
     assert metrics["accuracy"] == 0.5 and metrics["accuracy_on_valid_outputs"] == 1.0

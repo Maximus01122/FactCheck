@@ -30,6 +30,46 @@ def windows(example: Example, words=120, overlap=30):
     return out
 
 
+def alignscore_chunks(text: str, words: int):
+    from nltk.tokenize import sent_tokenize
+
+    # AlignScore sizes chunks by sentence count, targeting a word budget on average.
+    source_sentences = sent_tokenize(text) or [""]
+    chunk_count = len(text.strip().split()) // words + 1
+    sentences_per_chunk = max(len(source_sentences) // chunk_count, 1)
+    for start in range(0, len(source_sentences), sentences_per_chunk):
+        yield " ".join(source_sentences[start : start + sentences_per_chunk])
+
+
+def minicheck_chunks(text: str, words: int):
+    from nltk.tokenize import sent_tokenize
+
+    # MiniCheck-FT5 greedily fills each chunk with complete sentences, preserving newlines.
+    chunk = []
+    word_count = 0
+    for line in text.split("\n"):
+        for sentence in [*sent_tokenize(line), "\n"]:
+            sentence_words = len(sentence.split())
+            if chunk and word_count + sentence_words > words:
+                yield " ".join(chunk).replace(" \n ", "\n").strip()
+                chunk = []
+                word_count = 0
+            chunk.append(sentence)
+            word_count += sentence_words
+    yield " ".join(chunk).replace(" \n ", "\n").strip()
+
+
+def paper_contexts(example: Example, chunk_text, words: int):
+    contexts = []
+    for evidence in example.evidence:
+        chunks = [text for text in chunk_text(evidence.text, words) if text] or [""]
+        contexts.extend(
+            {"id": f"{evidence.id}.c{index}", "evidence_id": evidence.id, "text": text}
+            for index, text in enumerate(chunks)
+        )
+    return contexts
+
+
 def score_summary(units: list[UnitSignal], threshold: float | None = None):
     scores = sorted(x.score for x in units if x.score is not None)
     result = {"unit_count": len(units), "scored_units": len(scores)}

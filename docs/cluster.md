@@ -68,7 +68,7 @@ sbatch --output=check-assemble-%j.log scripts/cluster_readiness.sh assemble
 
 Einzelberichte, Rohsignale und Stichprobenmanifest liegen in `artifacts/readiness/`. Fehlende fachliche Signale bleiben `null`; technische Fehler werden nicht als erfolgreiche Prüfung gewertet. Der abschließende Assemble-Schritt verlangt passende Prüfungen für alle sechs Komponenten und kontrolliert die kompakte Prompt-Projektion. Er startet noch keinen 1.000er-Piloten.
 
-Die vollständige Prüfung umfasst J0, alle sechs Verifier, die kompakte Prompt-Übergabe und JE. Auf der bereits geprüften RTX A6000:
+Die vollständige Prüfung umfasst M0, alle sieben Verifier (inkl. Lynx), die kompakte Prompt-Übergabe und M2. Auf der bereits geprüften RTX A6000:
 
 ```bash
 sbatch --gres=gpu:nvidia_rtx_a6000:1 --nodelist=worker-6 \
@@ -79,23 +79,8 @@ Der RefChecker mit unverändertem Mistral-7B-Extractor wurde mit 24 GiB Arbeitss
 
 `scripts/cluster_env.sh` legt große Modell-, Paket-, Laufzeit- und Bibliothekscaches unter dem Projekt ab. `scripts/stage_imports.sh` entpackt für jeden Auftrag das identische, per SHA-256 protokollierte Transformers-Wheel in ein temporäres lokales Verzeichnis. Das beschleunigt Importe auf dem NFS; isolierte Worker erhalten weiterhin ihre eigene Transformers-Version.
 
-## Pilot starten
+## Große Eval-Läufe
 
-Nach bestandenen Verifier-Prüfungen und Sichtung beider Judge-Berichte kann der Pilot explizit gestartet werden. Er wurde im Rahmen der Einrichtung nicht gestartet. Die aktuelle Prüfung ergab 10/10 gültige Judge-Antworten für J0 und 9/10 für JE: Eine JE-Erklärung endet am Limit von 384 Ausgabetokens in einem unvollständigen JSON. Das strenge Gesamtskript meldet dies als Fehler; der wissenschaftliche Pilot kann solche Formatfehler erfassen und wertet sie als Fehler aus. Der Startschutz kontrolliert die bestandene Verifier-Prüfung in `report.json`. Es gibt keine automatische JSON-Reparatur oder Änderung der Generierungseinstellungen. Einzelheiten: [validation.md](validation.md).
+Nach bestandenen Readiness-Checks: `factcheck score` / `factcheck evaluate` mit vorbereiteten Daten (`data.custom_jsonl` → `prepare`). Zeitlimits und GPU-Wahl je nach Split und Verifier; QAFactEval typischerweise CPU. Details zum Prüfstand: [validation.md](validation.md).
 
-Das Zeitlimit ist vor dem Start passend zu wählen; insbesondere QAFactEval läuft auf CPU.
-
-```bash
-sbatch --gres=gpu:nvidia_rtx_a6000:1 --nodelist=worker-6 \
-  --time=1-00:00:00 --output=pilot-%j.log scripts/cluster_pilot.sh
-```
-
-Zur Wiederaufnahme desselben übergeordneten Pilotlaufordners:
-
-```bash
-sbatch --gres=gpu:nvidia_rtx_a6000:1 --nodelist=worker-6 \
-  --time=1-00:00:00 --output=pilot-resume-%j.log \
-  scripts/cluster_pilot.sh --resume-run runs/PILOT_RUN
-```
-
-Qwen verwendet funktionsfähige PyTorch-Referenzkernel. Die optionalen Beschleunigungspakete `causal_conv1d` und `flash-linear-attention` sind nicht installiert; Laufzeiten sind entsprechend nicht auf maximale Geschwindigkeit optimiert. Die Funktionsprüfung ist kein Nachweis eines vollständig durchgelaufenen 1.000er-Piloten oder eines großen SFT-/DPO-Trainings.
+Qwen verwendet funktionsfähige PyTorch-Referenzkernel; optionale Beschleunigungspakete (`causal_conv1d`, `flash-linear-attention`) sind nicht vorausgesetzt.

@@ -37,7 +37,7 @@ class VerifierSpec(Record):
 
 class TrainingSpec(Record):
     method: str = "sft"
-    condition: str = "JE"
+    condition: str = "M4"
     max_length: int = Field(default=24576, gt=0)
     per_device_train_batch_size: int = 1
     per_device_eval_batch_size: int = 1
@@ -100,7 +100,7 @@ class ConflictAnalysisSpec(Record):
 
 
 class Experiment(Record):
-    name: str = "pilot"
+    name: str = "experiment"
     seed: int = 20261129
     generation_seed: int | None = None
     project_root: str = "."
@@ -108,8 +108,8 @@ class Experiment(Record):
     runs_dir: str = "runs"
     cache_path: str = ".cache/signals.sqlite"
     model_lock: str = "configs/models.lock.json"
-    prompt: str = "prompts/judge.txt"
-    prompt_reason: str = "Fixed evidence-grounded assessment template across all conditions."
+    condition_prompts: dict[str, str] = Field(default_factory=dict)
+    prompt_reason: str = "Per-condition system templates (M0–M6 experimental ladder)."
     prompt_signal_scales: dict[str, str] = Field(default_factory=dict)
     prompt_score_normalization: dict[str, ScoreNormalization] = Field(default_factory=dict)
     judge: ModelSpec
@@ -144,7 +144,18 @@ class Experiment(Record):
             unknown = set(names) - set(self.verifiers)
             if unknown:
                 raise ValueError(f"Unknown signals in {condition}: {sorted(unknown)}")
+        missing_prompts = set(self.conditions) - set(self.condition_prompts)
+        if missing_prompts:
+            raise ValueError(f"Missing condition_prompts for: {sorted(missing_prompts)}")
+        extra_prompts = set(self.condition_prompts) - set(self.conditions)
+        if extra_prompts:
+            raise ValueError(f"Unknown conditions in condition_prompts: {sorted(extra_prompts)}")
         return self
+
+    def prompt_path(self, condition: str) -> Path:
+        if condition not in self.condition_prompts:
+            raise ValueError(f"Unknown condition: {condition}")
+        return self.path(self.condition_prompts[condition])
 
     def path(self, value: str | Path) -> Path:
         p = Path(os.path.expandvars(str(value))).expanduser()
@@ -182,6 +193,7 @@ def load_config(path: str | Path) -> Experiment:
         return merge(base, raw)
 
     raw = read(path, set())
+    raw = {k: v for k, v in raw.items() if not str(k).startswith("x-")}
     # All bundled configurations live in <project>/configs, regardless of current working directory.
     raw["project_root"] = str((path.parent / raw.get("project_root", "..")).resolve())
     raw["loaded_configs"] = fingerprints

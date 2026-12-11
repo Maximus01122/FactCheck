@@ -1,0 +1,9 @@
+# InternLM2 custom code is pinned separately from the Transformers 5 Qwen judge.
+torch==2.6.0
+transformers==4.43.3
+numpy==1.26.4
+huggingface-hub==0.36.0
+safetensors==0.5.3
+sentencepiece==0.2.0
+einops==0.8.1
+nltk==3.9.2
