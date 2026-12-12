@@ -67,6 +67,9 @@ echo "== vendor clones =="
 echo "== Hugging Face models (all verifiers) =="
 .venv/bin/python scripts/download_models.py --config configs/vast.yaml
 
+echo "== VitaminC thesis split (thesis_default) =="
+.venv/bin/python scripts/build_vitaminc_split.py --profile thesis_default
+
 echo "== benchmark bundle + prepare =="
 .venv/bin/python scripts/build_benchmark_bundle.py \
   --spec data/benchmark_bundle_rq1.yaml \

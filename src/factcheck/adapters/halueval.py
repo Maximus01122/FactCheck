@@ -1,17 +1,35 @@
 from __future__ import annotations
 
+import json
 import random
 from pathlib import Path
 
 from ..schema import Evidence, Example, Gold, Split
-from ._util import read_json
 
-
-def _qa_rows(path: Path) -> list[dict]:
-    data = read_json(path)
-    if isinstance(data, list):
-        return data
-    raise ValueError(f"Expected JSON array in {path}")
+def _halueval_rows(path: Path) -> list[dict]:
+    """HaluEval ships either a JSON array or JSONL (one object per line)."""
+    text = path.read_text(encoding="utf-8").strip()
+    if not text:
+        return []
+    try:
+        data = json.loads(text)
+        if isinstance(data, list):
+            return data
+    except json.JSONDecodeError:
+        pass
+    rows = []
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSONL in {path} at line {line_no}") from exc
+        if not isinstance(row, dict):
+            raise ValueError(f"Expected JSON object in {path} at line {line_no}")
+        rows.append(row)
+    return rows
 
 
 def load_halueval(
@@ -28,7 +46,7 @@ def load_halueval(
     if not qa_path.is_file():
         raise FileNotFoundError(f"HaluEval QA file not found under {data_dir}")
 
-    rows = _qa_rows(qa_path)
+    rows = _halueval_rows(qa_path)
     examples: list[Example] = []
     for index, row in enumerate(rows):
         knowledge = (row.get("knowledge") or "").strip()
@@ -64,33 +82,43 @@ def load_halueval(
     if include_summarization:
         sum_path = data_dir / "summarization_data.json"
         if sum_path.is_file():
-            for index, row in enumerate(_qa_rows(sum_path)):
+            for index, row in enumerate(_halueval_rows(sum_path)):
                 document = (row.get("document") or row.get("doc") or "").strip()
-                summary = (row.get("summary") or "").strip()
-                if not document or not summary:
+                if not document:
                     continue
-                halluc = row.get("hallucinated_summary") or row.get("hallucination_summary")
-                if halluc:
-                    for field, label in (("summary", "SUPPORTS"), ("hallucinated", "REFUTES")):
-                        text = summary if field == "summary" else str(halluc).strip()
-                        if not text:
-                            continue
-                        examples.append(
-                            Example(
-                                id=f"HaluEval:sum{index}:{field}",
-                                dataset="HaluEval",
-                                source_id=f"HaluEval:sum:{index}",
-                                group_id=f"HaluEval:sum:{index}",
-                                split=Split.TRAIN,
-                                claim=text,
-                                evidence=[Evidence(id="source", text=document)],
-                                gold=Gold(
-                                    label=label,
-                                    origin="HaluEval summarization faithful vs hallucinated",
-                                ),
-                                metadata={"native_id": f"sum{index}", "field": field},
-                            )
+                faithful = (row.get("right_summary") or row.get("summary") or "").strip()
+                halluc = (
+                    row.get("hallucinated_summary") or row.get("hallucination_summary") or ""
+                ).strip()
+                for field, text, label, origin in (
+                    (
+                        "right_summary",
+                        faithful,
+                        "SUPPORTS",
+                        "HaluEval summarization faithful summary",
+                    ),
+                    (
+                        "hallucinated_summary",
+                        halluc,
+                        "REFUTES",
+                        "HaluEval summarization hallucinated summary",
+                    ),
+                ):
+                    if not text:
+                        continue
+                    examples.append(
+                        Example(
+                            id=f"HaluEval:sum{index}:{field}",
+                            dataset="HaluEval",
+                            source_id=f"HaluEval:sum:{index}",
+                            group_id=f"HaluEval:sum:{index}",
+                            split=Split.TRAIN,
+                            claim=text,
+                            evidence=[Evidence(id="source", text=document)],
+                            gold=Gold(label=label, origin=origin),
+                            metadata={"native_id": f"sum{index}", "field": field},
                         )
+                    )
 
     if not examples:
         raise ValueError(f"No HaluEval examples parsed from {data_dir}")

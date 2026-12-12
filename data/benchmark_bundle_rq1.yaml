@@ -1,6 +1,10 @@
-# RQ1 OOD benchmarks (planning/README.md §4.1): WiCE, RAGTruth, SciFact, HaluEval.
-# Build: PYTHONPATH=src python scripts/build_benchmark_bundle.py --spec data/benchmark_bundle_rq1.yaml --output data/rq1_od_benchmarks.jsonl
+# RQ1 bundle (planning/README.md §4.1): VitaminC + WiCE, RAGTruth, SciFact, HaluEval.
+# VitaminC: run build_vitaminc_split.py --profile thesis_default first (vast_setup does this).
+# Build: python scripts/build_benchmark_bundle.py --spec data/benchmark_bundle_rq1.yaml --output data/rq1_od_benchmarks.jsonl
 sources:
+  - type: canonical
+    path: data/vitaminc_thesis.jsonl
+
   - type: wice
     root: data/upstream/wice/data
     variant: subclaim

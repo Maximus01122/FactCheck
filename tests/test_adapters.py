@@ -95,6 +95,37 @@ def test_halueval_adapter(tmp_path):
     validate_splits(ex)
 
 
+def test_halueval_jsonl_and_summarization(tmp_path):
+    (tmp_path / "qa_data.json").write_text(
+        json.dumps(
+            {
+                "knowledge": "River flows north.",
+                "right_answer": "Yes.",
+                "hallucinated_answer": "No.",
+            }
+        )
+        + "\n"
+    )
+    (tmp_path / "summarization_data.json").write_text(
+        json.dumps(
+            {
+                "document": "Long article text.",
+                "right_summary": "Faithful short.",
+                "hallucinated_summary": "Invented short.",
+            }
+        )
+        + "\n"
+    )
+    ex = load_halueval(tmp_path, seed=20261129, val_fraction=0.5)
+    assert len(ex) == 4
+    by_field = {e.metadata["field"]: e.gold.label for e in ex if e.metadata.get("field")}
+    assert by_field["right_answer"] == "SUPPORTS"
+    assert by_field["hallucinated_answer"] == "REFUTES"
+    assert by_field["right_summary"] == "SUPPORTS"
+    assert by_field["hallucinated_summary"] == "REFUTES"
+    validate_splits(ex)
+
+
 def test_build_merges_sources(tmp_path):
     vit = tmp_path / "vit.jsonl"
     vit.write_text(

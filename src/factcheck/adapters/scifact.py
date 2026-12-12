@@ -21,7 +21,11 @@ def _abstracts_for_claim(claim: dict, corpus: dict[str, dict]) -> list[Evidence]
         doc = corpus.get(int(doc_id)) or corpus.get(str(doc_id))
         if not doc:
             continue
-        abstract = (doc.get("abstract") or "").strip()
+        raw = doc.get("abstract") or ""
+        if isinstance(raw, list):
+            abstract = " ".join(str(s).strip() for s in raw if str(s).strip())
+        else:
+            abstract = str(raw).strip()
         if abstract:
             blocks.append((f"doc_{doc_id}", abstract))
     return join_evidence_blocks(blocks)
@@ -73,6 +77,10 @@ def load_scifact(
             text = claim["claim"].strip()
             if not text:
                 continue
+            try:
+                label = _claim_label(claim)
+            except ValueError:
+                continue
             cid = claim["id"]
             examples.append(
                 Example(
@@ -83,7 +91,7 @@ def load_scifact(
                     split=split,
                     claim=text,
                     evidence=evidence,
-                    gold=Gold(label=_claim_label(claim), origin="SciFact claim verification"),
+                    gold=Gold(label=label, origin="SciFact claim verification"),
                     metadata={
                         "native_id": cid,
                         "cited_doc_ids": claim.get("cited_doc_ids"),
