@@ -21,7 +21,11 @@ def _abstracts_for_claim(claim: dict, corpus: dict[str, dict]) -> list[Evidence]
         doc = corpus.get(int(doc_id)) or corpus.get(str(doc_id))
         if not doc:
             continue
-        abstract = (doc.get("abstract") or "").strip()
+        raw = doc.get("abstract") or ""
+        if isinstance(raw, list):
+            abstract = " ".join(str(s).strip() for s in raw if str(s).strip())
+        else:
+            abstract = str(raw).strip()
         if abstract:
             blocks.append((f"doc_{doc_id}", abstract))
     return join_evidence_blocks(blocks)
@@ -55,8 +59,14 @@ def load_scifact(
 
     examples: list[Example] = []
     for split_name in splits:
-        path = data_dir / f"claims_{split_name}.json"
-        claims = read_json(path)
+        json_path = data_dir / f"claims_{split_name}.json"
+        jsonl_path = data_dir / f"claims_{split_name}.jsonl"
+        if json_path.is_file():
+            claims = read_json(json_path)
+        elif jsonl_path.is_file():
+            claims = read_jsonl_file(jsonl_path)
+        else:
+            raise FileNotFoundError(f"SciFact claims file not found for split {split_name}: {data_dir}")
         split = map_split_name("dev" if split_name == "dev" else split_name)
         for claim in claims:
             if "label" not in claim and not claim.get("evidence"):
@@ -66,6 +76,10 @@ def load_scifact(
                 continue
             text = claim["claim"].strip()
             if not text:
+                continue
+            try:
+                label = _claim_label(claim)
+            except ValueError:
                 continue
             cid = claim["id"]
             examples.append(
@@ -77,7 +91,7 @@ def load_scifact(
                     split=split,
                     claim=text,
                     evidence=evidence,
-                    gold=Gold(label=_claim_label(claim), origin="SciFact claim verification"),
+                    gold=Gold(label=label, origin="SciFact claim verification"),
                     metadata={
                         "native_id": cid,
                         "cited_doc_ids": claim.get("cited_doc_ids"),

@@ -58,10 +58,13 @@ def load_wice(
         raise ValueError("WiCE variant must be subclaim or claim")
     examples: list[Example] = []
     for split_name in splits:
-        path = data_dir / f"{variant}_{split_name}.jsonl"
-        if not path.is_file():
-            path = data_dir / "entailment_retrieval" / variant / f"{variant}_{split_name}.jsonl"
-        if not path.is_file():
+        candidates = [
+            data_dir / f"{variant}_{split_name}.jsonl",
+            data_dir / "entailment_retrieval" / variant / f"{variant}_{split_name}.jsonl",
+            data_dir / "entailment_retrieval" / variant / f"{split_name}.jsonl",
+        ]
+        path = next((p for p in candidates if p.is_file()), None)
+        if path is None:
             raise FileNotFoundError(f"WiCE file not found for split {split_name}: {data_dir}")
         split = map_split_name("dev" if split_name == "dev" else split_name)
         for row in read_jsonl_file(path):
