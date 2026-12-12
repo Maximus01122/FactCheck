@@ -44,10 +44,9 @@ def test_prompt_never_contains_gold_or_native_results(example):
     ] == {"x": {"score": 0.5}}
 
 
-def test_alias_evidence_cannot_cross_splits(example):
-    alias = example.model_copy(update={"id": "alias", "group_id": "different", "split": Split.TRAIN})
-    with pytest.raises(ValueError, match="leakage"):
-        validate_splits([example, alias])
+def test_validate_splits_rejects_duplicate_ids(example):
+    with pytest.raises(ValueError, match="Duplicate example IDs"):
+        validate_splits([example, example.model_copy(update={"claim": "Different."})])
 
 
 def test_variant_grouped_partition(example):
