@@ -97,7 +97,7 @@ verifiers:
       repository_path: vendor/qafacteval
       repository_commit: 01177f11cc05f8b3e75511a0cfa54bac19324d09
       models_path: artifacts/qafacteval_models
-      cuda_device: -1
+      cuda_device: 0
       batch_size: 8
       worker_project_root: /project
   refchecker:

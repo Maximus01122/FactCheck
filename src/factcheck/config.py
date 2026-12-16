@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import Field, model_validator
@@ -113,12 +113,15 @@ class Experiment(Record):
     prompt_signal_scales: dict[str, str] = Field(default_factory=dict)
     prompt_score_normalization: dict[str, ScoreNormalization] = Field(default_factory=dict)
     judge: ModelSpec
+    # "binary_supported": the judge answers "SUPPORTED" / "NOT SUPPORTED"; stored as SUPPORTS / REFUTES.
+    label_mode: Literal["three_class", "binary_supported"] = "three_class"
     verifiers: dict[str, VerifierSpec] = Field(default_factory=dict)
     conditions: dict[str, list[str]] = Field(default_factory=dict)
     data: dict[str, Any] = Field(default_factory=dict)
     training: TrainingSpec = Field(default_factory=TrainingSpec)
     evaluation: dict[str, Any] = Field(default_factory=dict)
     conflict_analysis: ConflictAnalysisSpec = Field(default_factory=ConflictAnalysisSpec)
+    verifier_skip_datasets: dict[str, list[str]] = Field(default_factory=dict)
     deterministic_algorithms: bool = False
     bootstrap_samples: int = 2000
     loaded_configs: dict[str, str] = Field(default_factory=dict)

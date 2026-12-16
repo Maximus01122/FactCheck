@@ -91,9 +91,21 @@ def score_examples(config, examples, lock, names):
             try:
                 identity = signal_identity(config, lock, name, getattr(verifier, "identity", None))
                 identities[name] = identity
+                raw_skip = getattr(config, "verifier_skip_datasets", None)
+                if isinstance(raw_skip, dict):
+                    skip_datasets = set(raw_skip.get(name, []))
+                else:
+                    skip_datasets = set()
                 for i, example in enumerate(examples):
+                    if example.dataset in skip_datasets:
+                        if (i + 1) % 25 == 0:
+                            print(f"{name}: {i + 1}/{len(examples)}", flush=True)
+                        continue
                     key = cache_key(example, identity)
                     saved = cache.get(key)
+                    if saved is not None and isinstance(saved, dict):
+                        saved = dict(saved)
+                        saved.pop("metadata", None)
                     if saved is None:
                         # Per-input seed makes resumed/partial computations reproducible.
                         input_seed = config.seed + int(key[:8], 16) % 1000000

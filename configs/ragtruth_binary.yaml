@@ -1,0 +1,18 @@
+# RAGTruth with two labels (SUPPORTED / NOT SUPPORTED); M0-M2 use the binary prompt ladder.
+# Internally SUPPORTED -> SUPPORTS and NOT SUPPORTED -> REFUTES, so metrics/compute_metrics work unchanged.
+# Run: factcheck --config configs/ragtruth_binary.yaml evaluate --split test --conditions M0 M1 M2 --datasets RAGTruth
+extends: vast.yaml
+name: evidence_conditioned_judge_ragtruth_binary
+label_mode: binary_supported
+condition_prompts:
+  M0: prompts/binary_m0.txt
+  M1: prompts/binary_m1.txt
+  M2: prompts/binary_m2.txt
+  M3: prompts/binary_m0.txt
+  M4: prompts/binary_m2.txt
+  M5: prompts/binary_m2.txt
+  M6: prompts/binary_m2.txt
+evaluation:
+  phase: final
+  datasets:
+    - RAGTruth

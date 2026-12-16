@@ -29,6 +29,11 @@ def main(argv=None):
         p.add_argument("--conditions", nargs="+", help="Condition names from the configuration")
         if name == "evaluate":
             p.add_argument("--resume-run")
+            p.add_argument(
+                "--datasets",
+                nargs="+",
+                help="Restrict to these dataset names (must match Example.dataset)",
+            )
     train = sub.add_parser("train", help="Train SFT/DPO according to the configuration")
     train.add_argument("--resume-run")
     comparison = sub.add_parser("compare")
@@ -72,7 +77,17 @@ def main(argv=None):
     elif args.command == "evaluate":
         from .evaluation import evaluate
 
-        result = {"run": str(evaluate(config, args.split, args.conditions, args.resume_run))}
+        result = {
+            "run": str(
+                evaluate(
+                    config,
+                    args.split,
+                    args.conditions,
+                    args.resume_run,
+                    datasets=args.datasets,
+                )
+            )
+        }
     elif args.command == "score":
         from .evaluation import condition_names
         from .verifiers.base import save_features, score_examples

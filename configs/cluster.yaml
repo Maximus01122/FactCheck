@@ -30,9 +30,7 @@ verifiers:
         device: cuda
   qafacteval:
     options:
-      # The cluster provides Python 3.8, allowing a native isolated CPU worker.
       command:
         - .venvs/qafacteval/bin/python
         - workers/worker.py
-      cuda_device: -1
       worker_project_root: ${FACTCHECK_PROJECT_ROOT}

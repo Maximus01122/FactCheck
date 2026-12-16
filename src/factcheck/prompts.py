@@ -4,7 +4,27 @@ import json
 
 from .io import canonical
 from .config import ScoreNormalization
-from .schema import Example, Judgment, Signal
+from pydantic import ConfigDict
+from typing import Literal
+
+from .schema import Example, Judgment, Record, Signal
+
+
+class BinaryJudgment(Record):
+    """Two-label judge output ("SUPPORTED" / "NOT SUPPORTED"); stored internally as SUPPORTS / REFUTES.
+
+    Lives here, not in schema.py: schema.py is hashed into the verifier feature identities, and
+    changing it would mark all cached features as stale.
+    """
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
+    label: Literal["SUPPORTED", "NOT SUPPORTED"]
+    explanation: str | None
+    evidence_ids: list[str]
+
+    def to_judgment(self) -> Judgment:
+        label = "SUPPORTS" if self.label == "SUPPORTED" else "REFUTES"
+        return Judgment(label=label, explanation=self.explanation, evidence_ids=self.evidence_ids)
 
 
 def normalized_score(score: float | None, normalization: ScoreNormalization | None = None):
@@ -66,8 +86,11 @@ def strict_json(raw: str):
     return json.loads(raw, object_pairs_hook=no_duplicate_keys, parse_constant=no_constants)
 
 
-def parse_judgment(raw: str, evidence_ids: set[str]) -> Judgment:
-    result = Judgment.model_validate(strict_json(raw))
+def parse_judgment(raw: str, evidence_ids: set[str], label_mode: str = "three_class") -> Judgment:
+    if label_mode == "binary_supported":
+        result = BinaryJudgment.model_validate(strict_json(raw)).to_judgment()
+    else:
+        result = Judgment.model_validate(strict_json(raw))
     if set(result.evidence_ids) - evidence_ids:
         raise ValueError("Judge cited evidence IDs that were not supplied")
     return result

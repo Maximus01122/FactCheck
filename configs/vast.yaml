@@ -6,3 +6,10 @@ evaluation:
   allow_signal_errors: true
 data:
   custom_jsonl: data/rq1_od_benchmarks.jsonl
+verifiers:
+  minicheck:
+    options:
+      batch_size: 8
+  qafacteval:
+    options:
+      cuda_device: 0

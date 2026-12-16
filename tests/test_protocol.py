@@ -167,3 +167,36 @@ def test_yaml_inheritance_and_unknown_signal(tmp_path):
         load_config(tmp_path / "child.yaml").model_copy(
             update={"verifiers": {"x": VerifierSpec(backend="x")}}
         ).__class__(judge={"id": "m"}, conditions={"invalid": ["missing"]})
+
+
+def test_binary_label_mode_maps_to_internal_labels():
+    from factcheck.prompts import parse_judgment
+
+    raw = '{"label": "NOT SUPPORTED", "explanation": null, "evidence_ids": []}'
+    assert parse_judgment(raw, set(), "binary_supported").label == "REFUTES"
+    raw = '{"label": "SUPPORTED", "explanation": "ok", "evidence_ids": ["a"]}'
+    assert parse_judgment(raw, {"a"}, "binary_supported").label == "SUPPORTS"
+
+
+def test_binary_label_mode_rejects_three_class_labels():
+    import pytest
+
+    from factcheck.prompts import parse_judgment
+
+    for label in ("SUPPORTS", "NOT ENOUGH INFO"):
+        raw = '{"label": "%s", "explanation": null, "evidence_ids": []}' % label
+        with pytest.raises(Exception):
+            parse_judgment(raw, set(), "binary_supported")
+    with pytest.raises(Exception):
+        parse_judgment('{"label": "SUPPORTED", "explanation": null, "evidence_ids": []}', set())
+
+
+def test_ragtruth_binary_config_loads():
+    from pathlib import Path
+
+    from factcheck.config import load_config
+
+    cfg = load_config(Path(__file__).parents[1] / "configs" / "ragtruth_binary.yaml")
+    assert cfg.label_mode == "binary_supported"
+    for c in ("M0", "M1", "M2"):
+        assert "binary" in cfg.condition_prompts[c] and cfg.prompt_path(c).exists()

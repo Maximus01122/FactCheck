@@ -6,7 +6,7 @@ from .data import load_examples
 from .io import digest, file_hash, write_json, write_jsonl
 from .metrics import report
 from .models import HFJudge, adapter_identity
-from .prompts import normalization_details, parse_judgment, prompt_messages, strict_json
+from .prompts import BinaryJudgment, normalization_details, parse_judgment, prompt_messages, strict_json
 from .resources import resolve_models, resolved_spec
 from .runtime import Store, create_run, seed_all
 from .schema import Judgment, Prediction, Split
@@ -28,6 +28,7 @@ def evaluate(
     judge_factory=HFJudge,
     on_run_created=None,
     features_path=None,
+    datasets=None,
 ):
     split = Split(split).value
     if split == "test" and config.evaluation.get("phase") != "final":
@@ -36,9 +37,13 @@ def evaluate(
         )
     names = condition_names(config, conditions)
     examples = load_examples(config, split)
+    dataset_filter = datasets or config.evaluation.get("datasets")
+    if dataset_filter:
+        allowed = set(dataset_filter)
+        examples = [e for e in examples if e.dataset in allowed]
     limit = config.evaluation.get("limit")
     if limit:
-        if split == "test":
+        if split == "test" and not config.evaluation.get("allow_smoke_limit"):
             raise ValueError("Final test cannot use an arbitrary limit")
         examples = examples[:limit]
     if not examples:
@@ -59,7 +64,8 @@ def evaluate(
         "condition_prompts": {c: file_hash(config.prompt_path(c)) for c in names},
     }
     run = create_run(config, "evaluate", inputs, lock, resume_run)
-    write_json(run / "judgment_schema.json", Judgment.model_json_schema())
+    schema_model = BinaryJudgment if config.label_mode == "binary_supported" else Judgment
+    write_json(run / "judgment_schema.json", schema_model.model_json_schema())
     if on_run_created:
         on_run_created(run)
     print(f"Run: {run}", flush=True)
@@ -95,7 +101,7 @@ def evaluate(
                         write_json(run / "generation_config.json", generation["generation_config"])
                     strict_json(raw)
                     json_valid = True
-                    prediction = parse_judgment(raw, {ev.id for ev in e.evidence})
+                    prediction = parse_judgment(raw, {ev.id for ev in e.evidence}, config.label_mode)
                     schema_valid = True
                     if generation.get("truncated"):
                         raise ValueError(
