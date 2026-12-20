@@ -143,16 +143,87 @@ def calibration(rows):
     }
 
 
+def binary_view(rows):
+    """Supported vs. not-supported view (REFUTES and NOT ENOUGH INFO both count as "not supported").
+
+    Invalid or errored outputs are never imputed: they count as a miss for the gold class (they lower the
+    recalls and accuracy) and are excluded from precision, MCC and kappa, which use valid outputs only.
+    Also reports the majority-class baseline, i.e. the accuracy of always answering the majority gold class.
+    """
+    n = len(rows)
+    if not n:
+        return {"n": 0}
+    gold_pos = [r["gold"]["label"] != "SUPPORTS" for r in rows]  # positive = "not supported"
+    pred = [r["prediction"]["label"] if r.get("status") == "ok" and r.get("prediction") else None for r in rows]
+    tp = sum(g and p is not None and p != "SUPPORTS" for g, p in zip(gold_pos, pred))
+    fn = sum(g and (p is None or p == "SUPPORTS") for g, p in zip(gold_pos, pred))
+    tn = sum(not g and p == "SUPPORTS" for g, p in zip(gold_pos, pred))
+    fp = sum(not g and p is not None and p != "SUPPORTS" for g, p in zip(gold_pos, pred))
+    n_pos = tp + fn
+    n_neg = sum(not g for g in gold_pos)
+    recall_pos = tp / n_pos if n_pos else None  # share of not-supported items that were caught
+    recall_neg = tn / n_neg if n_neg else None  # share of supported items that were accepted
+    precision_pos = tp / (tp + fp) if tp + fp else None
+    f1_pos = 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else None
+    fn_s = n_neg - tn  # supported items not accepted (rejected or invalid)
+    fp_s = sum(g and p == "SUPPORTS" for g, p in zip(gold_pos, pred))  # not-supported items accepted
+    f1_neg = 2 * tn / (2 * tn + fp_s + fn_s) if 2 * tn + fp_s + fn_s else None
+    valid = [(g, p) for g, p in zip(gold_pos, pred) if p is not None]
+    vtp = sum(g and p != "SUPPORTS" for g, p in valid)
+    vtn = sum(not g and p == "SUPPORTS" for g, p in valid)
+    vfp = sum(not g and p != "SUPPORTS" for g, p in valid)
+    vfn = sum(g and p == "SUPPORTS" for g, p in valid)
+    denom = math.sqrt((vtp + vfp) * (vtp + vfn) * (vtn + vfp) * (vtn + vfn))
+    mcc = (vtp * vtn - vfp * vfn) / denom if denom else None
+    vn = len(valid)
+    kappa = None
+    if vn:
+        observed = (vtp + vtn) / vn
+        expected = ((vtp + vfp) * (vtp + vfn) + (vtn + vfn) * (vtn + vfp)) / vn**2
+        kappa = (observed - expected) / (1 - expected) if expected != 1 else None
+    majority = max(n_pos, n_neg) / n
+    accuracy = (tp + tn) / n
+    return {
+        "n": n,
+        "n_not_supported": n_pos,
+        "n_supported": n_neg,
+        "not_supported_share": n_pos / n,
+        "invalid_outputs": sum(p is None for p in pred),
+        "recall_not_supported": recall_pos,
+        "recall_supported": recall_neg,
+        "false_accept_rate": 1 - recall_pos if recall_pos is not None else None,
+        "false_reject_rate": 1 - recall_neg if recall_neg is not None else None,
+        "precision_not_supported": precision_pos,
+        "f1_not_supported": f1_pos,
+        "f1_supported": f1_neg,
+        "macro_f1_binary": (f1_pos + f1_neg) / 2 if f1_pos is not None and f1_neg is not None else None,
+        "balanced_accuracy_binary": (recall_pos + recall_neg) / 2 if recall_pos is not None and recall_neg is not None else None,
+        "accuracy": accuracy,
+        "majority_baseline_accuracy": majority,
+        "accuracy_minus_majority_baseline": accuracy - majority,
+        "mcc": mcc,
+        "cohen_kappa": kappa,
+        "confusion_binary": {"tp_not_supported": tp, "fn_not_supported": fn, "tn_supported": tn, "fp_supported": fp},
+    }
+
+
+BINARY_FIELDS = ("recall_not_supported", "recall_supported", "balanced_accuracy_binary", "macro_f1_binary", "mcc")
+
+
 def qwen_group_bootstrap(rows, samples, rng):
     fields = ("accuracy", "macro_f1", "balanced_accuracy", "false_accept_rate")
     clusters = clusters_from([(r["dataset"], r.get("group_id") or r["example_id"]) for r in rows])
-    draws = {f: [] for f in fields}
+    draws = {f: [] for f in fields + BINARY_FIELDS}
     for _ in range(samples):
         idx = resample_indices(clusters, rng)
-        m = judge_metrics([rows[i] for i in idx])
+        sample = [rows[i] for i in idx]
+        m = judge_metrics(sample)
+        b = binary_view(sample)
         for f in fields:
             draws[f].append(m[f])
-    return {f"{f}_ci95": quantile_ci(draws[f]) for f in fields}
+        for f in BINARY_FIELDS:
+            draws[f].append(b[f])
+    return {f"{f}_ci95": quantile_ci([x for x in draws[f] if x is not None]) for f in fields + BINARY_FIELDS}
 
 
 def compute_qwen(exports: Path, bootstrap: int, baseline: str, conditions=None, splits=None):
@@ -178,6 +249,7 @@ def compute_qwen(exports: Path, bootstrap: int, baseline: str, conditions=None, 
                 "split": split,
                 "judge": sorted({r.get("metadata", {}).get("generation", {}).get("id", "?") for r in rows}),
                 "metrics": m,
+                "binary": binary_view(rows),
                 "calibration": calibration(rows),
             }
             if bootstrap:
@@ -319,6 +391,14 @@ def compute_verifiers(exports: Path, gold: dict, bootstrap: int, rules: dict, sp
 # ----------------------------------------------------------------------------- output
 
 
+BIN_CSV = (
+    "n_not_supported", "not_supported_share", "invalid_outputs", "majority_baseline_accuracy",
+    "accuracy_minus_majority_baseline", "recall_not_supported", "recall_supported", "false_accept_rate",
+    "false_reject_rate", "precision_not_supported", "f1_not_supported", "f1_supported", "macro_f1_binary",
+    "balanced_accuracy_binary", "mcc", "cohen_kappa",
+)
+
+
 def write_csv(path: Path, rows, columns):
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=columns, extrasaction="ignore")
@@ -391,6 +471,9 @@ def main() -> None:
                 "balanced_accuracy": m["balanced_accuracy"],
                 "false_accept_rate": m["false_accept_rate"],
                 **{f"recall_{label}": (pc.get(label) or {}).get("recall") for label in LABELS},
+                **{f"bin_{k}": e["binary"].get(k) for k in BIN_CSV},
+                **{f"bin_{k}_ci_lo": ci(b.get(f"{k}_ci95"), 0) for k in BINARY_FIELDS},
+                **{f"bin_{k}_ci_hi": ci(b.get(f"{k}_ci95"), 1) for k in BINARY_FIELDS},
                 "ece": e["calibration"].get("ece"),
                 "brier": e["calibration"].get("brier"),
                 "nll": e["calibration"].get("nll"),

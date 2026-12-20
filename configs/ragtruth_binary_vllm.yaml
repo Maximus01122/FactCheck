@@ -1,0 +1,11 @@
+# Same experiment as ragtruth_binary.yaml, but the judge runs on a vLLM server (scripts/vllm_serve.sh).
+#   bash scripts/vast_vllm_setup.sh && nohup bash scripts/vllm_serve.sh > artifacts/logs/vllm.log 2>&1 &
+#   factcheck --config configs/ragtruth_binary_vllm.yaml evaluate --split test --conditions M0 M1 M2 --datasets RAGTruth
+# guided_json: true additionally forces valid JSON (and bounds the explanation length), at the cost of a
+# decoding-constrained setup that differs from the unconstrained HF runs.
+extends: ragtruth_binary.yaml
+name: evidence_conditioned_judge_ragtruth_binary_vllm
+inference:
+  backend: vllm
+  concurrency: 64
+  guided_json: false

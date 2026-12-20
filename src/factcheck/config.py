@@ -28,6 +28,24 @@ class ModelSpec(Record):
     top_p: float = Field(default=0.9, gt=0, le=1)
 
 
+class InferenceSpec(Record):
+    """How the judge is run. "hf" = in-process transformers (one example at a time); "vllm" = a running
+    vLLM OpenAI-compatible server (scripts/vllm_serve.sh), called concurrently so the server can batch.
+
+    Deliberately not part of ModelSpec: ModelSpec is dumped into the verifier signal identities, and
+    changing it would mark all cached features as stale."""
+
+    backend: Literal["hf", "vllm"] = "hf"
+    base_url: str = "http://127.0.0.1:8000/v1"
+    served_model_name: str | None = None  # default: judge.id (or "judge" when a LoRA adapter is served)
+    concurrency: int = Field(default=64, gt=0)  # requests in flight; the server batches them
+    request_timeout_seconds: float = Field(default=600.0, gt=0)
+    retries: int = Field(default=2, ge=0)
+    guided_json: bool = False  # constrain output to the judgment JSON schema (always valid, no free reasoning)
+    explanation_max_chars: int | None = Field(default=240, gt=0)  # only used with guided_json
+    api_key: str | None = None
+
+
 class VerifierSpec(Record):
     backend: str
     enabled: bool = True
@@ -113,6 +131,7 @@ class Experiment(Record):
     prompt_signal_scales: dict[str, str] = Field(default_factory=dict)
     prompt_score_normalization: dict[str, ScoreNormalization] = Field(default_factory=dict)
     judge: ModelSpec
+    inference: InferenceSpec = Field(default_factory=InferenceSpec)
     # "binary_supported": the judge answers "SUPPORTED" / "NOT SUPPORTED"; stored as SUPPORTS / REFUTES.
     label_mode: Literal["three_class", "binary_supported"] = "three_class"
     verifiers: dict[str, VerifierSpec] = Field(default_factory=dict)

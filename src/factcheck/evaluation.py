@@ -73,29 +73,53 @@ def evaluate(
     judge = None
     try:
         seed_all(config.seed, config.deterministic_algorithms)
-        for index, e in enumerate(examples):
-            for condition in names:
-                key = digest([e.id, condition])
-                if store.get(key) is not None:
-                    continue
-                if judge is None:
-                    judge = judge_factory(spec)
+        pending = [
+            (index, e, condition, digest([e.id, condition]))
+            for index, e in enumerate(examples)
+            for condition in names
+        ]
+        pending = [item for item in pending if store.get(item[3]) is None]
+        if pending:
+            if config.inference.backend == "vllm":
+                from .vllm_client import VLLMJudge
+
+                judge = VLLMJudge(spec, config.inference, schema_model.model_json_schema())
+            else:
+                judge = judge_factory(spec)
+        batched = hasattr(judge, "generate_many")
+        chunk_size = config.inference.concurrency * 4 if batched else 1
+        done = 0
+        for offset in range(0, len(pending), chunk_size):
+            chunk = pending[offset : offset + chunk_size]
+            templates = {c: config.prompt_path(c).read_text() for _, _, c, _ in chunk}
+            prepared = []
+            for _, e, condition, _ in chunk:
                 supplied = {s: features[e.id][s] for s in config.conditions[condition]}
-                template = config.prompt_path(condition).read_text()
                 messages = prompt_messages(
-                    template, e, supplied, config.prompt_signal_scales, config.prompt_score_normalization
+                    templates[condition], e, supplied, config.prompt_signal_scales, config.prompt_score_normalization
                 )
-                # Same per-example generation seed across conditions; order/resume independent.
-                generation_seed = config.seed if config.generation_seed is None else config.generation_seed
-                seed_all(
-                    generation_seed + int(digest(e.id)[:8], 16) % 1000000, config.deterministic_algorithms
-                )
+                prepared.append((supplied, messages))
+            start_batch = time.monotonic()
+            outputs = judge.generate_many([m for _, m in prepared]) if batched else [None] * len(chunk)
+            batch_seconds = (time.monotonic() - start_batch) / len(chunk)
+            for (index, e, condition, key), (supplied, messages), output in zip(chunk, prepared, outputs):
                 start = time.monotonic()
                 raw = None
                 generation = {}
                 json_valid = schema_valid = False
                 try:
-                    generation = judge.generate(messages)
+                    if batched:
+                        if isinstance(output, Exception):
+                            raise output
+                        generation = output
+                    else:
+                        # Same per-example generation seed across conditions; order/resume independent.
+                        generation_seed = config.seed if config.generation_seed is None else config.generation_seed
+                        seed_all(
+                            generation_seed + int(digest(e.id)[:8], 16) % 1000000,
+                            config.deterministic_algorithms,
+                        )
+                        generation = judge.generate(messages)
                     raw = generation["text"]
                     if generation.get("generation_config"):
                         write_json(run / "generation_config.json", generation["generation_config"])
@@ -126,21 +150,23 @@ def evaluate(
                     raw_response=raw,
                     signals=supplied,
                     error=error,
-                    elapsed_seconds=time.monotonic() - start,
+                    # Batched: amortized wall time per request, not single-request latency.
+                    elapsed_seconds=(batch_seconds if batched else 0.0) + (time.monotonic() - start),
                     input_tokens=generation.get("input_tokens"),
                     output_tokens=generation.get("output_tokens"),
                     metadata={
                         "claim_words": len(e.claim.split()),
                         "judge_revision": spec.revision,
                         "generation": spec.model_dump(mode="json"),
+                        "inference_backend": config.inference.backend,
                         "prompt_score_normalization": normalization_details(
                             supplied, config.prompt_score_normalization
                         ),
                     },
                 )
                 store.put(key, result.model_dump(mode="json"))
-            if (index + 1) % 25 == 0:
-                print(f"Evaluated through {e.id}", flush=True)
+            done += len(chunk)
+            print(f"Evaluated {done}/{len(pending)} (through {chunk[-1][1].id})", flush=True)
     finally:
         if judge:
             judge.close()
